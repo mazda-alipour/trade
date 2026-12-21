@@ -21,7 +21,7 @@
 | Agent orchestration | Build سبک؛ Adopt در آینده | Python → LangGraph (MIT) [S11] | CrewAI (MIT) [S12] جایگزین در صورت نیاز به نقش‌محوری |
 | Risk engine | Build | قوانین deterministic خودنوشته | نباید LLM بتواند override کند |
 | Backend API | Adopt | FastAPI (Python) | مطابق تصمیم دور ۵؛ OpenAPI خودکار |
-| Dashboard/UI | Adopt | Next.js/React + Tailwind + shadcn/ui + lightweight-charts (RTL) + Telegram bot | مطابق تصمیم دور ۵؛ هر دو کانال از ابتدا |
+| Dashboard/UI | Adopt | Next.js/React + Tailwind + shadcn/ui + نمودار شمعی SVG محلی (بدون TradingView/lightweight-charts، کاملاً آفلاین) (RTL) + Telegram bot | مطابق تصمیم دور ۵؛ هر دو کانال از ابتدا؛ نمودار SVG محلی برای کار آفلاین |
 | Deployment | Adopt | Docker Compose روی VPS هیبرید + Caddy | ساده/ارزان؛ مطابق تصمیم دور ۵ |
 | Scheduler | Adopt | cron/APScheduler | مطابق تصمیم دور ۵؛ Dagster/LangGraph فقط در صورت نیاز واقعی |
 | Auth/secrets | Adopt | env + secret manager سبک؛ کلیدها رمزنگاری‌شده | ابزار private؛ بدون auth پیچیده |

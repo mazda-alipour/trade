@@ -16,7 +16,7 @@
 | A7 | LLM | provider abstraction؛ مدل‌های open-weight برای bulk؛ عدم دور زدن محدودیت‌ها | OpenAI رسماً ایران را پشتیبانی نمی‌کند [S1] و قیمت API تاریخ‌دار است [S2] | کیفیت پایین‌تر مدل کوچک یا هزینه GPU؛ نیاز به تست providerهای قانونی | بله (انتخاب provider نهایی) |
 | A8 | داده social | اولویت: سرویس استخراج موجود مالک (API چندپلتفرمی) + API رسمی/آرشیو؛ scraping فقط پس از بررسی ToS | مالک سرویس استخراج API دارد (پاسخ دور ۳)؛ ریسک حقوقی همچنان اعمال می‌شود | وقفه/تغییر schema سرویس استخراج؛ نیاز به contract و snapshot خام | بله (حقوقی ToS) |
 | A9 | سرویس استخراج | یک API موجود در اختیار مالک که هر پلتفرمی را استخراج می‌کند | پاسخ صریح مالک در دور ۳ | باید به‌عنوان adapter رسمی با retry/schema/snapshot یکپارچه شود؛ وابستگی خارجی جدید | خیر (جزئیات فنی API بعداً) |
-| A11 | پشته فنی | FastAPI + Next.js/React؛ Docker Compose روی VPS هیبرید؛ DuckDB+Parquet + Postgres/SQLite؛ Python state machine + cron/APScheduler؛ Next.js+Tailwind+shadcn/ui+lightweight-charts | پاسخ‌های دور ۵ مالک | استک قطعی؛ تغییرات فقط با دلیل فنی | خیر |
+| A11 | پشته فنی | FastAPI + Next.js/React؛ Docker Compose روی VPS هیبرید؛ DuckDB+Parquet + Postgres/SQLite؛ Python state machine + cron/APScheduler؛ Next.js+Tailwind+shadcn/ui+نمودار شمعی SVG محلی (آفلاین، بدون TradingView) | پاسخ‌های دور ۵ مالک | استک قطعی؛ تغییرات فقط با دلیل فنی | خیر |
 
 ## تنش اصلی دامنه — حل‌شده در دور دوم مصاحبه
 

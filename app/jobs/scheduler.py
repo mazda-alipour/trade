@@ -72,3 +72,17 @@ def build_scheduler(settings: Settings | None = None) -> BackgroundScheduler:
         replace_existing=True,
     )
     return scheduler
+
+
+if __name__ == "__main__":
+    import time
+
+    logging.basicConfig(level=logging.INFO)
+    scheduler = build_scheduler()
+    scheduler.start()
+    print("scheduler started:", [job.id for job in scheduler.get_jobs()])
+    try:
+        while True:
+            time.sleep(60)
+    except (KeyboardInterrupt, SystemExit):
+        scheduler.shutdown()

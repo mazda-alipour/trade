@@ -8,7 +8,7 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 | 0 | Bootstrap + انتقال پلن | done | 2026-12-21 | [reports/00-bootstrap.md](reports/00-bootstrap.md) |
 | 1 | Phase 0: لایه داده + DQ | done | 2026-12-21 | [reports/01-data-layer.md](reports/01-data-layer.md) |
 | 2 | Phase 1: اعتبارسنجی + claim scoring + agents + API | done | 2026-12-21 | [reports/02-backend-core.md](reports/02-backend-core.md) |
-| 3 | Frontend soft-glass + ops/Docker | todo | — | — |
+| 3 | Frontend soft-glass + ops/Docker | done | 2026-12-21 | [reports/03-frontend-ops.md](reports/03-frontend-ops.md) |
 | 4 | Integration QA نهایی | todo | — | — |
 
 | ID | Topic | State | Date | Queries | Sources | Outcome |

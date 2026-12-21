@@ -1,15 +1,15 @@
 # Services & technology plan — سرویس‌ها، تکنولوژی و قراردادها
 
-> تأییدشده در دور ۵ مصاحبه (2026-12-21): FastAPI + Next.js/React، Docker Compose روی VPS هیبرید، DuckDB+Parquet + Postgres/SQLite، Python state machine + cron/APScheduler (LangGraph بعداً)، Next.js+Tailwind+shadcn/ui+lightweight-charts.
+> تأییدشده در دور ۵ مصاحبه (2026-12-21): FastAPI + Next.js/React، Docker Compose روی VPS هیبرید، DuckDB+Parquet + Postgres/SQLite، Python state machine + cron/APScheduler (LangGraph بعداً)، Next.js+Tailwind+shadcn/ui+نمودار شمعی SVG محلی (آفلاین).
 
 ## 1. سرویس‌ها (Docker Compose)
 
 | Service | Tech | Host | مسئولیت |
 |---------|------|------|---------|
-| `web` | Next.js + React + Tailwind + shadcn/ui + lightweight-charts | داخل | داشبورد RTL/جلالی، signal cards، claims، journal |
+| `web` | Next.js + React + Tailwind + shadcn/ui + نمودار شمعی SVG محلی (آفلاین) | داخل | داشبورد RTL/جلالی، signal cards، claims، journal |
 | `api` | FastAPI (Python) | داخل | REST/OpenAPI، auth ساده توکنی، orchestration درخواست‌ها |
 | `caddy` | Caddy | داخل | TLS، reverse proxy، هدرهای امنیتی |
-| `bot` | python-telegram-bot / aiogram | داخل | هشدار، گزارش روزانه، تأیید فعال‌سازی/تغییر سقف |
+| `bot` | Python httpx polling (app/bot.py) | داخل | هشدار، گزارش روزانه، تأیید فعال‌سازی/تغییر سقف |
 | `worker` | Python | خارج | ingestion، ETL/DQ، feature، backtest، paper-trading |
 | `scheduler` | APScheduler (یا cron) | خارج | زمان‌بندی jobها، retry، قفل اجرا |
 | `agents` | Python state machine | خارج | ایجنت‌های تخصصی + Critic + Synthesizer (ماژول، در MVP داخل worker) |

@@ -120,7 +120,7 @@
 | R5-Q2 | مدل اجرا/میزبانی سرویس‌ها | Docker Compose روی VPS هیبرید | Medium-High | Docker Compose روی VPS هیبرید | Hit |
 | R5-Q3 | ذخیره‌سازی داده/claims | DuckDB+Parquet + Postgres/SQLite | Medium-High | DuckDB+Parquet تحلیلی + Postgres/SQLite برای claims/log | Hit |
 | R5-Q4 | Orchestration/jobs | Python state machine + cron؛ LangGraph بعداً | Medium | Python state machine + cron/APScheduler؛ LangGraph بعداً | Hit |
-| R5-Q5 | فریم‌ورک داشبورد RTL | Next.js + Tailwind + shadcn + lightweight-charts | Medium | Next.js + Tailwind + shadcn/ui + lightweight-charts | Hit |
+| R5-Q5 | فریم‌ورک داشبورد RTL | Next.js + Tailwind + shadcn + lightweight-charts | Medium | Next.js + Tailwind + shadcn/ui + نمودار شمعی SVG محلی (آفلاین) | Hit |
 
 **Round 5 hit rate:** 5/5 = 100%. **Cumulative:** 15.5/22 ≈ 70%.
 
@@ -131,7 +131,7 @@
 | P20 | Deploy: Docker Compose روی VPS هیبرید (داده/worker خارج، API/فرانت داخل) | High | 2026-12-21 | پاسخ R5-Q2 |
 | P21 | ذخیره‌سازی: DuckDB+Parquet تحلیلی + Postgres/SQLite برای claims/log | High | 2026-12-21 | پاسخ R5-Q3 |
 | P22 | Orchestration: Python state machine + cron/APScheduler در MVP؛ LangGraph بعداً | High | 2026-12-21 | پاسخ R5-Q4 |
-| P23 | داشبورد: Next.js + Tailwind + shadcn/ui + lightweight-charts (RTL) | High | 2026-12-21 | پاسخ R5-Q5 |
+| P23 | داشبورد: Next.js + Tailwind + shadcn/ui + نمودار شمعی SVG محلی (آفلاین) (RTL) | High | 2026-12-21 | پاسخ R5-Q5 |
 | D-V9 | پشته فنی قطعی شد؛ تصمیم‌های معماری و سرویس‌ها بر همین اساس نهایی می‌شوند | High | 2026-12-21 | R5 |
 
 **حالت حوزه‌ها:** استک/میزبانی/ذخیره‌سازی/orchestration/UI به حالت «proposing/decision rule» رسیدند؛ دیگر نیازی به پرسش تکراری نیست مگر تغییر نیاز.

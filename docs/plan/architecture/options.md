@@ -4,7 +4,7 @@
 
 ## Option A — Modular Monolith + Batch (پیشنهاد و تأییدشده در دور ۵)
 
-یک مخزن Python (FastAPI) با ماژول‌های مرزی روشن؛ scheduler ساده (cron/APScheduler؛ Dagster در صورت نیاز واقعی)؛ DuckDB + Parquet برای analytical store؛ Postgres/SQLite برای metadata، claims و لاگ‌ها؛ FastAPI برای API؛ Next.js/React + Tailwind + shadcn/ui + lightweight-charts برای داشبورد RTL؛ Telegram bot؛ Docker Compose روی VPS هیبرید (worker/داده/LLM خارج، API/فرانت داخل)؛ ایجنت‌ها با Python state machine ساده؛ LLMها پشت یک interface. جزئیات سرویس‌ها در [services.md](services.md).
+یک مخزن Python (FastAPI) با ماژول‌های مرزی روشن؛ scheduler ساده (cron/APScheduler؛ Dagster در صورت نیاز واقعی)؛ DuckDB + Parquet برای analytical store؛ Postgres/SQLite برای metadata، claims و لاگ‌ها؛ FastAPI برای API؛ Next.js/React + Tailwind + shadcn/ui + نمودار شمعی SVG محلی (بدون TradingView/lightweight-charts، کاملاً آفلاین) برای داشبورد RTL؛ Telegram bot؛ Docker Compose روی VPS هیبرید (worker/داده/LLM خارج، API/فرانت داخل)؛ ایجنت‌ها با Python state machine ساده؛ LLMها پشت یک interface. جزئیات سرویس‌ها در [services.md](services.md).
 
 ```mermaid
 flowchart LR
