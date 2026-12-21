@@ -7,7 +7,7 @@
 - مسیرهای API: `GET /auth/config`، `GET /auth/me`، `POST /auth/otp/request`، `POST /auth/otp/verify`، `GET /auth/google/url`، `POST /auth/google/exchange`، `POST /auth/logout`.
 - وابستگی `auth` حالا هم توکن ثابت `TRADEFORCE_API_TOKEN` و هم توکن نشست کاربر را می‌پذیرد؛ توکن‌های نامعتبر ۴۰۱ می‌گیرند.
 - متغیرهای جدید در `env.example` (بدون مقدار واقعی): `AUTH_SECRET`، `PUBLIC_APP_URL`، `GOOGLE_*`، `FARAZSMS_*`، `TRADEFORCE_ALLOWED_PHONES`، `TRADEFORCE_ALLOWED_EMAILS` و تنظیمات OTP/نشست. مقادیر واقعی فقط در `.env` سرور (gitignored).
-- تست: `tests/test_auth.py` شامل جریان کامل OTP، رد کد اشتباه، توکن نشست روی مسیر محافظت‌شده، خروج، جریان گوگل با mock و جلوگیری از استفاده مجدد state؛ کل pytest: ۳۶ تست موفق.
+- تست: `tests/test_auth.py` شامل جریان کامل OTP، رد کد اشتباه، توکن نشست روی مسیر محافظت‌شده، خروج، جریان گوگل با mock و جلوگیری از استفاده مجدد state؛ کل pytest: ۳۴ تست موفق.
 
 ## فرانت‌اند
 - `/login` (کامپوننت `LoginForm`): ورود دومرحله‌ای شماره → کد تایید با شمارش معکوس پیام، دکمه «ورود با گوگل» (فقط وقتی سرور فعال کرده)، پیام‌های خطای فارسی، `next` امن برای بازگشت به مقصد.
