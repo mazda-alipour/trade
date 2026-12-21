@@ -10,6 +10,7 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 | 2 | Phase 1: اعتبارسنجی + claim scoring + agents + API | done | 2026-12-21 | [reports/02-backend-core.md](reports/02-backend-core.md) |
 | 3 | Frontend soft-glass + ops/Docker | done | 2026-12-21 | [reports/03-frontend-ops.md](reports/03-frontend-ops.md) |
 | 4 | Integration QA نهایی | done | 2026-12-21 | [reports/04-integration-qa.md](reports/04-integration-qa.md) |
+| 5 | تم تاریک سبز کله‌اردکی (Mallard) | done | 2026-12-21 | [reports/05-dark-mallard-theme.md](reports/05-dark-mallard-theme.md) |
 
 | ID | Topic | State | Date | Queries | Sources | Outcome |
 |----|-------|-------|------|---------|---------|---------|
