@@ -37,3 +37,8 @@
 - IP پل داکر `172.18.0.1` در کانفیگ nginx و compose هاردکد است؛ در تغییر شبکه باید به‌روزرسانی شود.
 - رکوردهای DNS فعلاً از طریق API با توکن erpforce مدیریت شدند؛ در صورت چرخش توکن باید دسترسی Zone `tradeforce.ir` حفظ شود.
 - `caddy` در compose اصلی برای استقرار مستقیم/تک‌سروری باقی ماند؛ در این سرور edge مشترک nginx استفاده شد.
+
+## به‌روزرسانی دسترسی بدون اجبار SSL
+- به درخواست مالک، رکوردهای DNS به حالت DNS-only (`proxied=false`) تغییر کردند و تنظیمات `ssl=off`، `always_use_https=off`، `automatic_https_rewrites=off` شد.
+- در `ops/nginx-tradeforce.conf` بلوک‌های پورت 80 مستقیماً به سرویس‌ها proxy می‌کنند؛ `www` به `http://tradeforce.ir` ریدایرکت می‌شود. HTTPS با گواهی Let's Encrypt همچنان فعال است اما اجباری نیست.
+- تست: `http://tradeforce.ir` و `http://app.tradeforce.ir` → 200، `http://api.tradeforce.ir/health` → 200، نسخه HTTPS هم 200.
