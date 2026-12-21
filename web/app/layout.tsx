@@ -9,9 +9,45 @@ const vazirmatn = Vazirmatn({
   variable: "--font-vazirmatn",
 });
 
+const siteUrl = "https://tradeforce.ir";
+const siteTitle = "TradeForce — داشبورد تحلیل بازار";
+const siteDescription =
+  "تحلیل چندبازاری کریپتو، طلا و سکه، بورس تهران و فارکس با سیگنال‌های مبتنی بر شواهد، امتیازدهی تحلیلگران، مدیریت ریسک و کنترل ضرر ماهانه.";
+
 export const metadata: Metadata = {
-  title: "TradeForce — داشبورد تحلیل بازار",
-  description: "ابزار خصوصی تحلیل چندبازاری، اعتبارسنجی و امتیازدهی تحلیلگران",
+  metadataBase: new URL(siteUrl),
+  title: { default: siteTitle, template: "%s | TradeForce" },
+  description: siteDescription,
+  applicationName: "TradeForce",
+  keywords: [
+    "تحلیل بازار",
+    "سیگنال کریپتو",
+    "طلا و سکه",
+    "بورس تهران",
+    "تحلیل تکنیکال",
+    "مدیریت ریسک",
+    "امتیازدهی تحلیلگران",
+    "TradeForce",
+  ],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "fa_IR",
+    url: siteUrl,
+    siteName: "TradeForce",
+    title: siteTitle,
+    description: siteDescription,
+  },
+  twitter: {
+    card: "summary",
+    title: siteTitle,
+    description: siteDescription,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
 };
 
 export const viewport: Viewport = {

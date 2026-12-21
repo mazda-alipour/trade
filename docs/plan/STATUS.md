@@ -66,6 +66,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## QA
 - [x] 11 QA عملکردی نهایی (pytest/typecheck/contrast/live/API/crawler)؛ گزارش: `docs/plan/reports/11-qa-functional-final.md`.
 
+## SEO
+- [x] 12 robots.txt، sitemap.xml، متادیتای OpenGraph/canonical و آیکون؛ گزارش: `docs/plan/reports/12-seo.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 
