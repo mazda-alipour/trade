@@ -57,8 +57,11 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 - T09: prior art و روش‌های ضد‌بازی (deletion/copy detection، calibration) تحقیق کامل نشده.
 - امنیت: کلید خصوصی در چت ارسال شده؛ باید rotate شود و هرگز داخل ریپو/پلن قرار نگیرد.
 
+## Deployment
+- [x] 9 استقرار دامنه: `tradeforce.ir` / `app` → web، `api` → API، `www` ریدایرکت؛ TLS با Let's Encrypt و edge nginx مشترک؛ `worker` فقط داخلی. گزارش: `docs/plan/reports/09-deploy-domain-qa.md`.
+
 ## Unpushed commits
-- تمام استیج‌های ۰ تا ۸ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
+- تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 
 ## Notes for next session / agent اجرایی
 - قرارداد سرویس‌های آینده کرالر/تحلیل در `docs/plan/architecture/crawler-analysis-gateway.md` است؛ با دریافت API واقعی فقط `CRAWLER_API_URL`/`CRAWLER_API_KEY` و در صورت نیاز adapter تنظیم شود.

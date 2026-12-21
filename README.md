@@ -59,3 +59,9 @@ python3 /root/.config/opencode/skills/soft-glass-ui/scripts/check_contrast.py --
 - بخش‌های `#crawler` و `#analysis` در داشبورد: گروه‌های داده (شبکه اجتماعی/تحلیلگر/احساسات/قیمت)، پگ‌ها با حالت پسیو یا اکتیو، همگام‌سازی پسیو، شروع/توقف استریم قیمت، و تسک‌های تحلیل با وضعیت/پیشرفت/توقف/ادامه/لغو.
 - بدون `CRAWLER_API_URL` و با `CRAWLER_SIMULATE=1` شبیه‌ساز محلی فعال است؛ با تنظیم URL و کلید، قرارداد HTTP/SSE واقعی استفاده می‌شود. جزئیات در [docs/plan/architecture/crawler-analysis-gateway.md](docs/plan/architecture/crawler-analysis-gateway.md).
 - تست زنده: `TRADEFORCE_API_TOKEN=... ./ctl sync` برای اجرای همگام‌سازی پسیو از طریق API.
+
+## استقرار دامنه (tradeforce.ir)
+- `docker-compose.prod.yml` سرویس‌های `api`، `worker` و `web` را با imageهای آینه‌ای و volume `tf_data` اجرا می‌کند؛ `.env` کنار آن (git ignore) شامل `DOMAIN=tradeforce.ir` و `TRADEFORCE_API_TOKEN` است.
+- نقشه دامنه‌ها: `tradeforce.ir` و `app.tradeforce.ir` → `web`، `api.tradeforce.ir` → `api`، `www.tradeforce.ir` → ریدایرکت به ریشه؛ `worker` فقط داخلی.
+- Edge reverse proxy: `ops/nginx-tradeforce.conf` روی کانتینر مشترک nginx (پورت‌های 80/443) mount می‌شود؛ TLS با Let's Encrypt و hook تمدید `ops/renew-cert.sh`.
+- جزئیات QA: `docs/plan/reports/09-deploy-domain-qa.md`.
