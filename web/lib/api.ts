@@ -55,6 +55,136 @@ export type RiskState = {
 
 export type JournalEntry = { id: number; ts: string; body: string };
 
+export type CrawlerMode = "passive" | "active";
+
+export type DataGroup = {
+  id: string;
+  name: string;
+  description: string;
+  platform: string;
+  category: string;
+  mode: CrawlerMode;
+  enabled: boolean;
+  target: string;
+  config: Record<string, unknown>;
+  record_count: number;
+  last_delivery_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DataPeg = {
+  id: string;
+  group_id: string;
+  name: string;
+  kind: string;
+  mode: CrawlerMode | null;
+  effective_mode: CrawlerMode;
+  enabled: boolean;
+  target: string;
+  cursor: string | null;
+  status: string;
+  record_count: number;
+  last_delivery_at: string | null;
+  config: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CrawlerStatus = {
+  configured: boolean;
+  mode: "live" | "simulated" | "offline" | string;
+  reachable: boolean | null;
+  base_url_configured: boolean;
+  groups: number;
+  pegs: number;
+  records: number;
+  active_streams: string[];
+  tasks_total: number;
+  tasks_running: number;
+  last_sync_at: string | null;
+};
+
+export type CrawlerRecord = {
+  id: number;
+  group_id: string;
+  peg_id: string;
+  mode: string;
+  ts: string;
+  payload: Record<string, unknown>;
+  snapshot_hash: string;
+  ingested_at: string;
+};
+
+export type AnalysisTaskStatus = "queued" | "running" | "paused" | "completed" | "failed" | "cancelled";
+export type AnalysisTaskKind = "sentiment" | "claim_extraction" | "entity_extraction" | "aggregation" | "custom";
+
+export type TaskEvent = {
+  id: number;
+  task_id: string;
+  ts: string;
+  status: string;
+  message: string;
+  progress: number;
+};
+
+export type AnalysisTask = {
+  id: string;
+  name: string;
+  description: string;
+  kind: AnalysisTaskKind;
+  group_id: string | null;
+  peg_id: string | null;
+  status: AnalysisTaskStatus;
+  priority: number;
+  total_items: number;
+  processed_items: number;
+  progress: number;
+  unit: string;
+  batch_size: number;
+  config: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  updated_at: string;
+  events?: TaskEvent[];
+};
+
+export type GroupPayload = {
+  id?: string;
+  name: string;
+  description?: string;
+  platform?: string;
+  category?: string;
+  mode?: CrawlerMode;
+  enabled?: boolean;
+  target?: string;
+};
+
+export type PegPayload = {
+  id?: string;
+  group_id: string;
+  name: string;
+  kind?: string;
+  mode?: CrawlerMode | null;
+  enabled?: boolean;
+  target?: string;
+};
+
+export type TaskPayload = {
+  name: string;
+  description?: string;
+  kind?: AnalysisTaskKind;
+  group_id?: string | null;
+  peg_id?: string | null;
+  priority?: number;
+  total_items?: number;
+  unit?: string;
+  batch_size?: number;
+};
+
 const TOKEN_KEY = "tf-api-token";
 
 export function getToken(): string {
@@ -94,6 +224,43 @@ export const api = {
   killSwitch: () => request<RiskState>("/risk/kill-switch", { method: "POST" }),
   releaseKillSwitch: () => request<RiskState>("/risk/kill-switch/release", { method: "POST" }),
   verifyLog: () => request<{ valid: boolean; entries: number }>("/log/verify"),
+  crawlerStatus: () => request<CrawlerStatus>("/crawler/status"),
+  crawlerGroups: () => request<DataGroup[]>("/crawler/groups"),
+  crawlerPegs: (groupId?: string) =>
+    request<DataPeg[]>(`/crawler/pegs${groupId ? `?group_id=${encodeURIComponent(groupId)}` : ""}`),
+  crawlerTasks: () => request<AnalysisTask[]>("/crawler/tasks"),
+  crawlerTask: (id: string) => request<AnalysisTask>(`/crawler/tasks/${encodeURIComponent(id)}`),
+  crawlerTicks: (pegId: string, limit = 1) =>
+    request<CrawlerRecord[]>(`/crawler/pegs/${encodeURIComponent(pegId)}/ticks?limit=${limit}`),
+  crawlerRecords: (pegId: string, limit = 30) =>
+    request<CrawlerRecord[]>(`/crawler/records?peg_id=${encodeURIComponent(pegId)}&limit=${limit}`),
+  createGroup: (payload: GroupPayload) =>
+    request<DataGroup>("/crawler/groups", { method: "POST", body: JSON.stringify(payload) }),
+  updateGroup: (id: string, payload: Partial<GroupPayload>) =>
+    request<DataGroup>(`/crawler/groups/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deleteGroup: (id: string) =>
+    request<{ deleted: boolean; pegs_deleted: number }>(`/crawler/groups/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  createPeg: (payload: PegPayload) =>
+    request<DataPeg>("/crawler/pegs", { method: "POST", body: JSON.stringify(payload) }),
+  updatePeg: (id: string, payload: Partial<PegPayload> & { cursor?: string | null }) =>
+    request<DataPeg>(`/crawler/pegs/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deletePeg: (id: string) =>
+    request<{ deleted: boolean }>(`/crawler/pegs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  syncPeg: (id: string) =>
+    request<{ peg_id: string; group_id: string; pages: number; received: number; stored: number; cursor: string | null; has_more: boolean }>(
+      `/crawler/pegs/${encodeURIComponent(id)}/sync`,
+      { method: "POST" },
+    ),
+  syncAllCrawler: () => request<{ results: Array<Record<string, unknown>> }>("/crawler/sync", { method: "POST" }),
+  startStream: (id: string) =>
+    request<{ peg_id: string; streaming: boolean; status: string }>(`/crawler/pegs/${encodeURIComponent(id)}/stream/start`, { method: "POST" }),
+  stopStream: (id: string) =>
+    request<{ peg_id: string; streaming: boolean; status: string }>(`/crawler/pegs/${encodeURIComponent(id)}/stream/stop`, { method: "POST" }),
+  createTask: (payload: TaskPayload) =>
+    request<AnalysisTask>("/crawler/tasks", { method: "POST", body: JSON.stringify(payload) }),
+  taskAction: (id: string, action: "start" | "pause" | "resume" | "cancel" | "retry") =>
+    request<AnalysisTask>(`/crawler/tasks/${encodeURIComponent(id)}/action`, { method: "POST", body: JSON.stringify({ action }) }),
+  deleteTask: (id: string) => request<{ deleted: boolean }>(`/crawler/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 
 export const DEMO_ASSETS: Asset[] = [
@@ -203,3 +370,94 @@ export const DEMO_JOURNAL: JournalEntry[] = [
   { id: 2, ts: "2026-12-20T08:10:00+00:00", body: "بررسی سیگنال BTC؛ شرط ابطال ثبت شد." },
   { id: 1, ts: "2026-12-19T17:30:00+00:00", body: "کانال تلگرام gold_hunter به فهرست امتیازدهی اضافه شد." },
 ];
+
+export const DEMO_CRAWLER_STATUS: CrawlerStatus = {
+  configured: false,
+  mode: "simulated",
+  reachable: true,
+  base_url_configured: false,
+  groups: 5,
+  pegs: 10,
+  records: 1268,
+  active_streams: ["BTCUSDT"],
+  tasks_total: 2,
+  tasks_running: 1,
+  last_sync_at: "2026-12-21T00:45:00+00:00",
+};
+
+export const DEMO_GROUPS: DataGroup[] = [
+  { id: "social-telegram", name: "شبکه اجتماعی تلگرام", description: "کانال‌ها و گروه‌های عمومی تلگرام", platform: "telegram", category: "social", mode: "passive", enabled: true, target: "public_channels", config: {}, record_count: 480, last_delivery_at: "2026-12-21T00:40:00+00:00", created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:40:00+00:00" },
+  { id: "social-x", name: "شبکه اجتماعی X", description: "پست‌ها و پاسخ‌های کاربران X", platform: "x", category: "social", mode: "passive", enabled: true, target: "public_posts", config: {}, record_count: 320, last_delivery_at: "2026-12-21T00:38:00+00:00", created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:38:00+00:00" },
+  { id: "analysts-telegram", name: "تحلیلگران تلگرام", description: "کانال‌های تحلیلگران بازار برای استخراج ادعا", platform: "telegram", category: "analyst", mode: "passive", enabled: true, target: "analyst_channels", config: {}, record_count: 190, last_delivery_at: "2026-12-21T00:35:00+00:00", created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:35:00+00:00" },
+  { id: "sentiment-comments", name: "احساسات مردم (کامنت‌ها)", description: "کامنت‌ها و متن‌های شبکه‌های اجتماعی برای تحلیل احساس", platform: "multi", category: "sentiment", mode: "passive", enabled: true, target: "comments", config: {}, record_count: 274, last_delivery_at: "2026-12-21T00:42:00+00:00", created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:42:00+00:00" },
+  { id: "market-prices", name: "قیمت لحظه‌ای بازار", description: "استریم قیمت لحظه‌ای برای کریپتو، طلا و ارز", platform: "market", category: "price", mode: "active", enabled: true, target: "live_prices", config: {}, record_count: 4, last_delivery_at: "2026-12-21T00:45:00+00:00", created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:45:00+00:00" },
+];
+
+export const DEMO_PEGS: DataPeg[] = [
+  { id: "telegram-channels", group_id: "social-telegram", name: "کانال‌ها", kind: "channel", mode: null, effective_mode: "passive", enabled: true, target: "public_channels", cursor: "480", status: "ok", record_count: 280, last_delivery_at: "2026-12-21T00:40:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:40:00+00:00" },
+  { id: "telegram-groups", group_id: "social-telegram", name: "گروه‌ها", kind: "community", mode: null, effective_mode: "passive", enabled: true, target: "public_groups", cursor: "200", status: "ok", record_count: 200, last_delivery_at: "2026-12-21T00:39:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:39:00+00:00" },
+  { id: "x-posts", group_id: "social-x", name: "پست‌ها", kind: "posts", mode: null, effective_mode: "passive", enabled: true, target: "public_posts", cursor: "190", status: "ok", record_count: 190, last_delivery_at: "2026-12-21T00:38:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:38:00+00:00" },
+  { id: "x-replies", group_id: "social-x", name: "پاسخ‌ها", kind: "replies", mode: null, effective_mode: "passive", enabled: true, target: "public_replies", cursor: "130", status: "ok", record_count: 130, last_delivery_at: "2026-12-21T00:37:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:37:00+00:00" },
+  { id: "telegram-analysts", group_id: "analysts-telegram", name: "تحلیلگران", kind: "channel", mode: null, effective_mode: "passive", enabled: true, target: "analyst_channels", cursor: "190", status: "ok", record_count: 190, last_delivery_at: "2026-12-21T00:35:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:35:00+00:00" },
+  { id: "instagram-comments", group_id: "sentiment-comments", name: "کامنت‌های اینستاگرام", kind: "comments", mode: null, effective_mode: "passive", enabled: true, target: "instagram", cursor: "160", status: "ok", record_count: 160, last_delivery_at: "2026-12-21T00:42:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:42:00+00:00" },
+  { id: "x-comments", group_id: "sentiment-comments", name: "کامنت‌های X", kind: "comments", mode: null, effective_mode: "passive", enabled: true, target: "x", cursor: "114", status: "ok", record_count: 114, last_delivery_at: "2026-12-21T00:41:00+00:00", config: {}, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:41:00+00:00" },
+  { id: "BTCUSDT", group_id: "market-prices", name: "BTC/USDT", kind: "stream", mode: null, effective_mode: "active", enabled: true, target: "BTCUSDT", cursor: null, status: "streaming", record_count: 2, last_delivery_at: "2026-12-21T00:45:00+00:00", config: { start_price: 61240 }, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:45:00+00:00" },
+  { id: "XAUUSD", group_id: "market-prices", name: "XAU/USD", kind: "stream", mode: null, effective_mode: "active", enabled: true, target: "XAUUSD", cursor: null, status: "streaming", record_count: 1, last_delivery_at: "2026-12-21T00:45:00+00:00", config: { start_price: 2482 }, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:45:00+00:00" },
+  { id: "IR_COIN", group_id: "market-prices", name: "سکه ایران", kind: "stream", mode: null, effective_mode: "active", enabled: true, target: "IR_COIN", cursor: null, status: "streaming", record_count: 1, last_delivery_at: "2026-12-21T00:45:00+00:00", config: { start_price: 742000000 }, created_at: "2026-12-20T00:00:00+00:00", updated_at: "2026-12-21T00:45:00+00:00" },
+];
+
+export const DEMO_TASKS: AnalysisTask[] = [
+  {
+    id: "task-demo-sentiment",
+    name: "تحلیل احساس بر ۱۰۰ میلیون متن کامنت",
+    description: "نمونه تسک برای تحلیل احساس داده‌های گروه شبکه‌های اجتماعی",
+    kind: "sentiment",
+    group_id: "sentiment-comments",
+    peg_id: null,
+    status: "running",
+    priority: 5,
+    total_items: 100_000_000,
+    processed_items: 35_000_000,
+    progress: 35,
+    unit: "متن کامنت",
+    batch_size: 1000,
+    config: {},
+    result: { analyzer: "lexicon_v1", simulated: true, sample_size: 120, positive: 48, negative: 31, neutral: 41, bias: 0.142, processed: 35_000_000, total: 100_000_000 },
+    error: null,
+    created_at: "2026-12-21T00:20:00+00:00",
+    started_at: "2026-12-21T00:22:00+00:00",
+    finished_at: null,
+    updated_at: "2026-12-21T00:45:00+00:00",
+  },
+  {
+    id: "task-demo-claims",
+    name: "استخراج ادعای تحلیلگران تلگرام",
+    description: "استخراج جهت، دارایی و افق زمانی از پیام‌های تحلیلگران",
+    kind: "claim_extraction",
+    group_id: "analysts-telegram",
+    peg_id: "telegram-analysts",
+    status: "completed",
+    priority: 6,
+    total_items: 12500,
+    processed_items: 12500,
+    progress: 100,
+    unit: "پیام",
+    batch_size: 1000,
+    config: {},
+    result: { analyzer: "builtin_placeholder", simulated: true, kind: "claim_extraction", processed: 12500, total: 12500, completed: true },
+    error: null,
+    created_at: "2026-12-20T18:00:00+00:00",
+    started_at: "2026-12-20T18:01:00+00:00",
+    finished_at: "2026-12-20T18:05:00+00:00",
+    updated_at: "2026-12-20T18:05:00+00:00",
+  },
+];
+
+export const DEMO_TICKS: Record<string, CrawlerRecord[]> = {
+  BTCUSDT: [
+    { id: 1, group_id: "market-prices", peg_id: "BTCUSDT", mode: "active", ts: "2026-12-21T00:45:00+00:00", payload: { symbol: "BTCUSDT", price: 61240.5, volume: 12.4 }, snapshot_hash: "", ingested_at: "2026-12-21T00:45:00+00:00" },
+  ],
+  XAUUSD: [
+    { id: 2, group_id: "market-prices", peg_id: "XAUUSD", mode: "active", ts: "2026-12-21T00:45:00+00:00", payload: { symbol: "XAUUSD", price: 2482.1, volume: 4.1 }, snapshot_hash: "", ingested_at: "2026-12-21T00:45:00+00:00" },
+  ],
+};

@@ -9,12 +9,28 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core.log import ImmutableLog
+from app.crawler.analysis import AnalysisTaskManager
+from app.crawler.client import build_crawler_client
+from app.crawler.schemas import (
+    CrawlerMode,
+    DeliveryRequest,
+    GroupCreate,
+    GroupUpdate,
+    PegCreate,
+    PegUpdate,
+    TaskActionRequest,
+    TaskCreate,
+)
+from app.crawler.service import CrawlerOfflineError, CrawlerService
+from app.crawler.store import CrawlerStore
+from app.data.adapters.base import DataSourceError
+
 from app.agents.orchestrator import Orchestrator
 from app.analytics.backtest import momentum_signal, run_backtest, sma_cross_signal
 from app.claims.scoring import score_claims
 from app.claims.store import ClaimStore
 from app.core.config import Settings, get_settings
-from app.core.log import ImmutableLog
 from app.data.adapters.crypto import synthetic_candles
 from app.data.dq import check_candles
 from app.data.schemas import Claim
@@ -58,7 +74,7 @@ def _require_token(settings: Settings, authorization: str | None) -> None:
         raise HTTPException(status_code=401, detail="unauthorized")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, start_workers: bool | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.ensure_dirs()
     store = AnalyticsStore(settings.data_dir)
@@ -66,7 +82,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     log = ImmutableLog(settings.data_dir / "immutable_log.sqlite")
     risk = RiskEngine(settings.data_dir / "risk_state.json")
     orchestrator = Orchestrator()
-    app = FastAPI(title="TradeForce API", version="0.1.0")
+    crawler_store = CrawlerStore(settings.data_dir / "crawler.sqlite")
+    crawler = CrawlerService(crawler_store, store, log, build_crawler_client(settings), settings, seed=True)
+    workers = settings.analysis_in_api if start_workers is None else start_workers
+    analysis = AnalysisTaskManager(crawler_store, log, auto_start=workers, seed_demo=True)
+    if workers:
+        analysis.ensure_worker()
+    app = FastAPI(title="TradeForce API", version="0.2.0")
+    app.state.crawler = crawler
+    app.state.analysis = analysis
+    app.state.crawler_store = crawler_store
 
     def auth(authorization: str | None = Header(default=None)) -> None:
         _require_token(settings, authorization)
@@ -209,6 +234,170 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/log/verify", dependencies=[Depends(auth)])
     def verify_log() -> dict[str, Any]:
         return {"valid": log.verify(), "entries": len(log.entries())}
+
+    @app.get("/crawler/status", dependencies=[Depends(auth)])
+    def crawler_status() -> dict[str, Any]:
+        return crawler.status().model_dump(mode="json")
+
+    @app.get("/crawler/health", dependencies=[Depends(auth)])
+    def crawler_health() -> dict[str, Any]:
+        return {"reachable": crawler.check_health(), "mode": crawler.status().mode}
+
+    @app.get("/crawler/groups", dependencies=[Depends(auth)])
+    def crawler_groups() -> list[dict[str, Any]]:
+        return [g.model_dump(mode="json") for g in crawler.list_groups()]
+
+    @app.post("/crawler/groups", dependencies=[Depends(auth)])
+    def crawler_create_group(request: GroupCreate) -> dict[str, Any]:
+        try:
+            group = crawler.create_group(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return group.model_dump(mode="json")
+
+    @app.patch("/crawler/groups/{group_id}", dependencies=[Depends(auth)])
+    def crawler_update_group(group_id: str, request: GroupUpdate) -> dict[str, Any]:
+        try:
+            group = crawler.update_group(group_id, request)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="group not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return group.model_dump(mode="json")
+
+    @app.delete("/crawler/groups/{group_id}", dependencies=[Depends(auth)])
+    def crawler_delete_group(group_id: str) -> dict[str, Any]:
+        deleted, pegs = crawler.delete_group(group_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="group not found")
+        return {"deleted": True, "pegs_deleted": pegs}
+
+    @app.get("/crawler/pegs", dependencies=[Depends(auth)])
+    def crawler_pegs(group_id: str | None = None) -> list[dict[str, Any]]:
+        return [p.model_dump(mode="json") for p in crawler.list_pegs(group_id)]
+
+    @app.post("/crawler/pegs", dependencies=[Depends(auth)])
+    def crawler_create_peg(request: PegCreate) -> dict[str, Any]:
+        try:
+            peg = crawler.create_peg(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return peg.model_dump(mode="json")
+
+    @app.patch("/crawler/pegs/{peg_id}", dependencies=[Depends(auth)])
+    def crawler_update_peg(peg_id: str, request: PegUpdate) -> dict[str, Any]:
+        try:
+            peg = crawler.update_peg(peg_id, request)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="peg not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return peg.model_dump(mode="json")
+
+    @app.delete("/crawler/pegs/{peg_id}", dependencies=[Depends(auth)])
+    def crawler_delete_peg(peg_id: str) -> dict[str, Any]:
+        if not crawler.delete_peg(peg_id):
+            raise HTTPException(status_code=404, detail="peg not found")
+        return {"deleted": True}
+
+    @app.post("/crawler/pegs/{peg_id}/sync", dependencies=[Depends(auth)])
+    def crawler_sync_peg(peg_id: str) -> dict[str, Any]:
+        try:
+            return crawler.sync_peg(peg_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="peg not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except CrawlerOfflineError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except DataSourceError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    @app.post("/crawler/sync", dependencies=[Depends(auth)])
+    def crawler_sync_all() -> dict[str, Any]:
+        return {"results": crawler.sync_all_passive()}
+
+    @app.post("/crawler/deliveries", dependencies=[Depends(auth)])
+    def crawler_delivery(request: DeliveryRequest) -> dict[str, Any]:
+        try:
+            result = crawler.ingest(
+                request.group_id,
+                request.peg_id,
+                request.records,
+                request.cursor,
+                request.mode,
+                source="webhook" if request.meta.get("source") != "stream" else "stream",
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return result.model_dump(mode="json")
+
+    @app.get("/crawler/records", dependencies=[Depends(auth)])
+    def crawler_records(group_id: str | None = None, peg_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        return crawler_store.list_records(group_id=group_id, peg_id=peg_id, limit=min(max(1, limit), 1000))
+
+    @app.post("/crawler/pegs/{peg_id}/stream/start", dependencies=[Depends(auth)])
+    def crawler_stream_start(peg_id: str) -> dict[str, Any]:
+        try:
+            return crawler.start_stream(peg_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="peg not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except CrawlerOfflineError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    @app.post("/crawler/pegs/{peg_id}/stream/stop", dependencies=[Depends(auth)])
+    def crawler_stream_stop(peg_id: str) -> dict[str, Any]:
+        if not crawler.get_peg(peg_id):
+            raise HTTPException(status_code=404, detail="peg not found")
+        return crawler.stop_stream(peg_id)
+
+    @app.get("/crawler/pegs/{peg_id}/ticks", dependencies=[Depends(auth)])
+    def crawler_ticks(peg_id: str, limit: int = 50) -> list[dict[str, Any]]:
+        if not crawler.get_peg(peg_id):
+            raise HTTPException(status_code=404, detail="peg not found")
+        return crawler.latest_ticks(peg_id, limit)
+
+    @app.get("/crawler/tasks", dependencies=[Depends(auth)])
+    def crawler_tasks(status: str | None = None, group_id: str | None = None) -> list[dict[str, Any]]:
+        return [t.model_dump(mode="json") for t in analysis.list_tasks(status=status, group_id=group_id)]
+
+    @app.post("/crawler/tasks", dependencies=[Depends(auth)])
+    def crawler_create_task(request: TaskCreate) -> dict[str, Any]:
+        try:
+            task = analysis.create_task(request)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return task.model_dump(mode="json")
+
+    @app.get("/crawler/tasks/{task_id}", dependencies=[Depends(auth)])
+    def crawler_get_task(task_id: str) -> dict[str, Any]:
+        detail = analysis.get_task_detail(task_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="task not found")
+        return detail
+
+    @app.post("/crawler/tasks/{task_id}/action", dependencies=[Depends(auth)])
+    def crawler_task_action(task_id: str, request: TaskActionRequest) -> dict[str, Any]:
+        try:
+            task = analysis.act(task_id, request.action)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="task not found") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return task.model_dump(mode="json")
+
+    @app.delete("/crawler/tasks/{task_id}", dependencies=[Depends(auth)])
+    def crawler_delete_task(task_id: str) -> dict[str, Any]:
+        if not analysis.delete_task(task_id):
+            raise HTTPException(status_code=404, detail="task not found")
+        return {"deleted": True}
+
+    @app.on_event("shutdown")
+    def shutdown_workers() -> None:
+        crawler.stop_all()
+        analysis.shutdown()
 
     return app
 

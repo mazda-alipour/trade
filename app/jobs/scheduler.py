@@ -1,4 +1,4 @@
-"""Lightweight scheduled jobs (APScheduler) for refresh, DQ and backup hooks."""
+"""Lightweight scheduled jobs (APScheduler) for refresh, DQ, crawler sync and analysis."""
 
 from __future__ import annotations
 
@@ -10,6 +10,10 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from app.agents.orchestrator import Orchestrator
 from app.core.config import Settings, get_settings
 from app.core.log import ImmutableLog
+from app.crawler.analysis import AnalysisTaskManager
+from app.crawler.client import build_crawler_client
+from app.crawler.service import CrawlerService
+from app.crawler.store import CrawlerStore
 from app.data.adapters.crypto import synthetic_candles
 from app.data.dq import check_candles
 from app.data.store import AnalyticsStore
@@ -43,12 +47,35 @@ def run_demo_refresh(store: AnalyticsStore) -> int:
     return store.upsert_candles(candles)
 
 
+def run_crawler_sync(service: CrawlerService) -> list[dict]:
+    return service.sync_all_passive()
+
+
+def run_analysis_tick(manager: AnalysisTaskManager) -> int:
+    return manager.tick()
+
+
 def build_scheduler(settings: Settings | None = None) -> BackgroundScheduler:
     settings = settings or get_settings()
     settings.ensure_dirs()
     store = AnalyticsStore(settings.data_dir)
     log = ImmutableLog(settings.data_dir / "immutable_log.sqlite")
+    crawler_store = CrawlerStore(settings.data_dir / "crawler.sqlite")
+    crawler = CrawlerService(crawler_store, store, log, build_crawler_client(settings), settings, seed=True)
+    analysis = AnalysisTaskManager(crawler_store, log, auto_start=False, seed_demo=True)
     scheduler = BackgroundScheduler(timezone="UTC")
+
+    def crawler_job() -> None:
+        try:
+            run_crawler_sync(crawler)
+        except Exception:  # noqa: BLE001
+            logger.exception("crawler sync failed")
+
+    def analysis_job() -> None:
+        try:
+            run_analysis_tick(analysis)
+        except Exception:  # noqa: BLE001
+            logger.exception("analysis tick failed")
 
     def agent_job() -> None:
         try:
@@ -64,6 +91,14 @@ def build_scheduler(settings: Settings | None = None) -> BackgroundScheduler:
 
     scheduler.add_job(agent_job, "cron", hour=6, minute=0, id="agent_cycle", replace_existing=True)
     scheduler.add_job(dq_job, "interval", minutes=15, id="dq_cycle", replace_existing=True)
+    scheduler.add_job(
+        crawler_job,
+        "interval",
+        minutes=max(1, settings.crawler_sync_minutes),
+        id="crawler_passive_sync",
+        replace_existing=True,
+    )
+    scheduler.add_job(analysis_job, "interval", seconds=1, id="analysis_worker", replace_existing=True)
     scheduler.add_job(
         lambda: log.append("heartbeat", {"ts": datetime.now(timezone.utc).isoformat()}),
         "interval",

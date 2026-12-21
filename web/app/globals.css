@@ -596,6 +596,157 @@ body {
 }
 
 
+
+/* ---- Crawler data & analysis tasks ---- */
+.sg-btn--sm {
+  height: 34px;
+  padding-inline: var(--space-3);
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+
+.sg-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.sg-stat-grid .sg-stat {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.sg-stat__value--sm {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sg-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.sg-form-row .sg-input {
+  flex: 1 1 170px;
+  min-width: 0;
+  height: 42px;
+  padding-inline: var(--space-3);
+}
+
+.sg-form-row .sg-btn {
+  height: 42px;
+  white-space: nowrap;
+}
+
+.sg-progress {
+  height: 10px;
+  margin-top: var(--space-3);
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.sg-progress__bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand-gradient);
+  transition: width 0.6s var(--ease);
+}
+
+.sg-task-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.sg-task {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.sg-task__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.sg-task__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.sg-task__meta,
+.sg-task__result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  align-items: center;
+}
+
+.sg-task__result {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+}
+
+.sg-task__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 1100px) {
+  .sg-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .sg-stat-grid {
+    grid-template-columns: 1fr;
+  }
+  .sg-form-row .sg-btn {
+    flex: 1 1 100%;
+  }
+}
+
+:root[data-theme="dark"] .sg-stat-grid .sg-stat,
+:root[data-theme="dark"] .sg-task {
+  background: rgba(5, 20, 15, 0.36);
+  border-color: rgba(170, 240, 215, 0.10);
+}
+
+:root[data-theme="dark"] .sg-progress {
+  background: rgba(5, 20, 15, 0.5);
+  border-color: rgba(170, 240, 215, 0.12);
+}
+
+:root[data-theme="dark"] .sg-progress__bar {
+  background: linear-gradient(90deg, #0e7d63, #3f7a4a 55%, #b07a45);
+}
+
+:root[data-theme="dark"] .sg-task__result {
+  background: rgba(150, 235, 205, 0.04);
+  border-color: rgba(217, 160, 102, 0.20);
+}
+
 /* ---- Dark theme polish ---- */
 :root[data-theme="dark"] .sg-glass {
   background: linear-gradient(180deg, rgba(150,235,205,.075), rgba(110,200,170,.045));

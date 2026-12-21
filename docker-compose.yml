@@ -8,14 +8,42 @@ services:
         required: false
     environment:
       TRADEFORCE_DATA_DIR: /data
+      TRADEFORCE_ANALYSIS_IN_API: "0"
     volumes:
       - tf_data:/data
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 5s
       retries: 3
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.jobs.scheduler"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRADEFORCE_DATA_DIR: /data
+    volumes:
+      - tf_data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   web:
     build:
@@ -29,6 +57,11 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     image: caddy:2-alpine
@@ -45,6 +78,11 @@ services:
       - api
       - web
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   tf_data:

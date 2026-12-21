@@ -24,12 +24,12 @@ cp env.example .env   # مقادیر را پر کنید؛ .env هرگز commit �
 docker compose up -d --build
 ```
 
-سرویس‌ها: `api`، `web`، `caddy` (TLS/reverse proxy). در استقرار هیبرید، `api`/`web`/`caddy` داخل و workerها/LLM/Scheduler خارج اجرا می‌شوند.
+سرویس‌ها: `api`، `worker` (APScheduler: همگام‌سازی پسیو کرالر، worker تحلیل تسک‌ها، DQ و agent cycle)، `web`، `caddy` (TLS/reverse proxy). در استقرار هیبرید، `api`/`web`/`caddy` داخل و workerها/LLM/Scheduler خارج اجرا می‌شوند.
 
 ## تست و QA
 
 ```bash
-python3 -m pytest -q                    # 24 تست
+python3 -m pytest -q                    # 31 تست
 cd web && npm run typecheck && npm run build
 python3 /root/.config/opencode/skills/soft-glass-ui/scripts/check_contrast.py --preset  # 20/20
 ```
@@ -42,9 +42,10 @@ python3 /root/.config/opencode/skills/soft-glass-ui/scripts/check_contrast.py --
 - `app/agents` — Technical/Sentiment + Critic + Orchestrator → SignalCard.
 - `app/risk` — سقف ضرر سخت ۵٪ ماهانه و kill-switch.
 - `app/execution` — PaperBroker؛ `app/llm` — provider abstraction (پیش‌فرض manual).
-- `app/api` — FastAPI؛ `app/jobs` — APScheduler؛ `app/bot.py` — ربات تلگرام.
+- `app/crawler` — gateway داده (گروه/پگ، پسیو pull/webhook، اکتیو SSE/NDJSON، شبیه‌ساز) + مدیر تسک‌های تحلیل.
+- `app/api` — FastAPI (شامل `/crawler/*`)؛ `app/jobs` — APScheduler؛ `app/bot.py` — ربات تلگرام.
 - `web/` — داشبورد Next.js RTL با طراحی Soft Glass.
-- `ops/` — Caddyfile و backup.sh؛ `docs/plan/` — پلن و گزارش‌ها.
+- `ops/` — Caddyfile؛ `scripts/` — backup/restore/healthcheck؛ `ctl` — نقطه ورود عملیات (`./ctl help`)؛ `docs/plan/` — پلن، قرارداد کرالر/تحلیل و گزارش‌ها؛ `docs/plans/` — برنامه مدرن‌سازی.
 
 ## امنیت
 
@@ -52,3 +53,9 @@ python3 /root/.config/opencode/skills/soft-glass-ui/scripts/check_contrast.py --
 - کلید صرافی فقط trade-only/read-only بدون دسترسی برداشت.
 - kill-switch و سقف ضرر در risk engine پیاده شده‌اند، نه در پرامپت LLM.
 - گزارش‌های پلن و کد هیچ secret ندارند؛ کلید SSH که در چت گذشته شد باید rotate شود.
+
+## مدیریت داده کرالر و تسک‌های تحلیل
+
+- بخش‌های `#crawler` و `#analysis` در داشبورد: گروه‌های داده (شبکه اجتماعی/تحلیلگر/احساسات/قیمت)، پگ‌ها با حالت پسیو یا اکتیو، همگام‌سازی پسیو، شروع/توقف استریم قیمت، و تسک‌های تحلیل با وضعیت/پیشرفت/توقف/ادامه/لغو.
+- بدون `CRAWLER_API_URL` و با `CRAWLER_SIMULATE=1` شبیه‌ساز محلی فعال است؛ با تنظیم URL و کلید، قرارداد HTTP/SSE واقعی استفاده می‌شود. جزئیات در [docs/plan/architecture/crawler-analysis-gateway.md](docs/plan/architecture/crawler-analysis-gateway.md).
+- تست زنده: `TRADEFORCE_API_TOKEN=... ./ctl sync` برای اجرای همگام‌سازی پسیو از طریق API.

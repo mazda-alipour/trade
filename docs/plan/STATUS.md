@@ -12,6 +12,8 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 | 4 | Integration QA نهایی | done | 2026-12-21 | [reports/04-integration-qa.md](reports/04-integration-qa.md) |
 | 5 | تم تاریک سبز کله‌اردکی (Mallard) | done | 2026-12-21 | [reports/05-dark-mallard-theme.md](reports/05-dark-mallard-theme.md) |
 | 6 | ترکیب سبز کله‌اردکی × خرمایی | done | 2026-12-21 | [reports/06-dark-mallard-date.md](reports/06-dark-mallard-date.md) |
+| 7 | مدیریت داده کرالر + مدیر تسک‌های تحلیل | done | 2026-12-21 | [reports/07-crawler-analysis.md](reports/07-crawler-analysis.md) |
+| 8 | بسته‌بندی Ops + برنامه مدرن‌سازی | done | 2026-12-21 | [reports/08-ops-packaging-plan.md](reports/08-ops-packaging-plan.md) |
 
 | ID | Topic | State | Date | Queries | Sources | Outcome |
 |----|-------|-------|------|---------|---------|---------|
@@ -56,8 +58,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 - امنیت: کلید خصوصی در چت ارسال شده؛ باید rotate شود و هرگز داخل ریپو/پلن قرار نگیرد.
 
 ## Unpushed commits
-- هیچ commitی انجام نشد؛ Plan mode اجازه تغییر ریپو `trade` و commit/push را نمی‌دهد.
+- تمام استیج‌های ۰ تا ۸ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 
 ## Notes for next session / agent اجرایی
-- این پوشه `/root/.opencode/plan` را به `docs/plan` ریپو `/root/tradeforce/trade` منتقل کن.
-- طبق `market-platform-planner`: branch `plan/market-platform`، commit پله‌ای با `scripts/checkpoint.sh`، سپس تکمیل T01..T20 با حداقل منابع/کوئری‌ها و validate_note.
+- قرارداد سرویس‌های آینده کرالر/تحلیل در `docs/plan/architecture/crawler-analysis-gateway.md` است؛ با دریافت API واقعی فقط `CRAWLER_API_URL`/`CRAWLER_API_KEY` و در صورت نیاز adapter تنظیم شود.
+- گلوگاه‌های بعدی: dedupe/idempotency رکورد، auto-resume استریم، سرویس تحلیل مستقل با صف/shard برای ۱۰۰M، LLM data mapper طبق `docs/plans/modernization-plan-2026-12-21.md`.
+- کلید SSH ارسال‌شده در چت باید rotate شود و هرگز داخل ریپو نیاید.
