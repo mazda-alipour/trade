@@ -13,7 +13,7 @@ export type Tab = {
 export const TABS: Tab[] = [
   {
     id: "overview",
-    path: "/",
+    path: "/overview",
     label: "نمای کلی",
     title: "نمای کلی بازار",
     sub: "داشبورد market-agnostic",

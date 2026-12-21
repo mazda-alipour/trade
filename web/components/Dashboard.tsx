@@ -168,6 +168,21 @@ function Icon({ name }: { name: string }) {
           <path d="M3 17l9 5 9-5" />
         </svg>
       );
+    case "home":
+      return (
+        <svg {...common}>
+          <path d="M3 11l9-8 9 8" />
+          <path d="M5 10v10h14V10" />
+          <path d="M10 20v-6h4v6" />
+        </svg>
+      );
+    case "edit":
+      return (
+        <svg {...common}>
+          <path d="M4 20h4l10-10-4-4L4 16v4z" />
+          <path d="M13.5 6.5l4 4" />
+        </svg>
+      );
     case "menu":
       return (
         <svg {...common}>
@@ -599,7 +614,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
   const halted = risk.halted ?? risk.kill_switch;
 
   return (
-    <>
+    <div className="sg-app">
       <aside className="sg-sidebar sg-glass" aria-label="ناوبری">
         <div className="sg-sidebar__top">
           <div className="sg-brand">
@@ -624,6 +639,14 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
         </div>
 
         <nav id="sg-nav" className={`sg-nav${menuOpen ? " is-open" : ""}`} aria-label="بخش‌های داشبورد">
+          <Link href="/" onClick={() => setMenuOpen(false)}>
+            <span className="sg-tile" aria-hidden="true"><Icon name="home" /></span>
+            خانه
+          </Link>
+          <Link href="/blog" onClick={() => setMenuOpen(false)}>
+            <span className="sg-tile" aria-hidden="true"><Icon name="edit" /></span>
+            وبلاگ
+          </Link>
           {TABS.map((t) => (
             <Link
               key={t.id}
@@ -1263,6 +1286,6 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           TradeForce · ابزار خصوصی · {loading ? "در حال همگام‌سازی…" : demoMode ? "داده نمایشی" : "داده زنده"}
         </footer>
       </main>
-    </>
+    </div>
   );
 }

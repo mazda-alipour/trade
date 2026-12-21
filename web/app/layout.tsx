@@ -77,7 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="sg-blobs" aria-hidden="true">
           <i />
         </div>
-        <div className="sg-app">{children}</div>
+        {children}
       </body>
     </html>
   );

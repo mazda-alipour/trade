@@ -69,6 +69,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## SEO
 - [x] 12 robots.txt، sitemap.xml، متادیتای OpenGraph/canonical و آیکون؛ گزارش: `docs/plan/reports/12-seo.md`.
 
+## Home & Blog
+- [x] 13 صفحه خانه عمومی، وبلاگ با ۴ مقاله و مسیرهای SEO هر مقاله؛ گزارش: `docs/plan/reports/13-home-blog.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 
