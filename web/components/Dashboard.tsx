@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CandleChart } from "@/components/CandleChart";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { BrandMark } from "@/components/BrandMark";
 import {
   api,
   DEMO_ANALYSTS,
@@ -619,7 +620,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
         <div className="sg-sidebar__top">
           <div className="sg-brand">
             <div className="sg-tile" aria-hidden="true">
-              <Icon name="spark" />
+              <BrandMark />
             </div>
             <div>
               <div className="sg-brand__name">TradeForce</div>
