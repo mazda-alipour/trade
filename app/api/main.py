@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from app.auth import AuthError, AuthService
 from app.core.log import ImmutableLog
 from app.crawler.analysis import AnalysisTaskManager
 from app.crawler.client import build_crawler_client
@@ -68,6 +69,17 @@ class RiskConfigRequest(BaseModel):
 class ClaimRequest(BaseModel):
     claim: Claim
 
+class OtpRequest(BaseModel):
+    phone: str = Field(min_length=4, max_length=20)
+
+class OtpVerifyRequest(BaseModel):
+    phone: str = Field(min_length=4, max_length=20)
+    code: str = Field(min_length=4, max_length=8)
+
+class GoogleExchangeRequest(BaseModel):
+    code: str = Field(min_length=4, max_length=2048)
+    state: str = Field(min_length=4, max_length=512)
+
 
 def _require_token(settings: Settings, authorization: str | None) -> None:
     if settings.api_token and authorization != f"Bearer {settings.api_token}":
@@ -86,15 +98,35 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     crawler = CrawlerService(crawler_store, store, log, build_crawler_client(settings), settings, seed=True)
     workers = settings.analysis_in_api if start_workers is None else start_workers
     analysis = AnalysisTaskManager(crawler_store, log, auto_start=workers, seed_demo=True)
+    auth_service = AuthService(settings.data_dir / "auth.sqlite", settings)
     if workers:
         analysis.ensure_worker()
     app = FastAPI(title="TradeForce API", version="0.2.0")
     app.state.crawler = crawler
     app.state.analysis = analysis
     app.state.crawler_store = crawler_store
+    app.state.auth = auth_service
+
+    def bearer(authorization: str | None) -> str:
+        if not authorization or not authorization.startswith("Bearer "):
+            return ""
+        return authorization[7:].strip()
 
     def auth(authorization: str | None = Header(default=None)) -> None:
-        _require_token(settings, authorization)
+        token = bearer(authorization)
+        if not settings.api_token:
+            return
+        if token and token == settings.api_token:
+            return
+        if token and auth_service.session_user(token):
+            return
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+    def _auth_call(fn: Any) -> dict[str, Any]:
+        try:
+            return fn()
+        except AuthError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
     def seed_if_empty() -> None:
         if store.list_assets():
@@ -120,6 +152,46 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     @app.get("/ready")
     def ready() -> dict[str, Any]:
         return {"ready": True, "assets": len(store.list_assets()), "log_valid": log.verify()}
+
+    @app.get("/auth/config")
+    def auth_config(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        data = auth_service.public_config()
+        data["user"] = auth_service.session_user(bearer(authorization))
+        return data
+
+    @app.get("/auth/me")
+    def auth_me(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        user = auth_service.session_user(bearer(authorization))
+        if not user:
+            raise HTTPException(status_code=401, detail="unauthorized")
+        return user
+
+    @app.post("/auth/otp/request")
+    def auth_otp_request(request: OtpRequest) -> dict[str, Any]:
+        return _auth_call(lambda: auth_service.request_otp(request.phone))
+
+    @app.post("/auth/otp/verify")
+    def auth_otp_verify(request: OtpVerifyRequest) -> dict[str, Any]:
+        return _auth_call(lambda: auth_service.verify_otp(request.phone, request.code))
+
+    @app.get("/auth/google/url")
+    def auth_google_url(next: str | None = None) -> dict[str, Any]:
+        return _auth_call(lambda: {"url": auth_service.google_start_url(next)})
+
+    @app.post("/auth/google/exchange")
+    def auth_google_exchange(request: GoogleExchangeRequest) -> dict[str, Any]:
+        def finish() -> dict[str, Any]:
+            login_code, _ = auth_service.google_callback(request.code, request.state)
+            return auth_service.exchange_login_code(login_code)
+
+        return _auth_call(finish)
+
+    @app.post("/auth/logout")
+    def auth_logout(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        token = bearer(authorization)
+        if token:
+            auth_service.logout(token)
+        return {"ok": True}
 
     @app.get("/assets", dependencies=[Depends(auth)])
     def assets() -> list[dict[str, Any]]:

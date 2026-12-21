@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandMark } from "@/components/BrandMark";
+import { authApi, getUser, type AuthUser } from "@/lib/auth";
 
 const links = [
   { href: "/", label: "خانه" },
@@ -13,7 +15,17 @@ const links = [
 
 export function PublicShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [user, setUser] = useState<AuthUser | null>(null);
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+  useEffect(() => {
+    setUser(getUser());
+  }, [pathname]);
+
+  async function logout() {
+    await authApi.logout();
+    setUser(null);
+  }
 
   return (
     <div className="sg-public">
@@ -33,6 +45,20 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
               {link.label}
             </Link>
           ))}
+          {user ? (
+            <>
+              <span className="sg-public__user" title={user.email || user.phone || ""}>
+                {user.name || user.email || user.phone}
+              </span>
+              <button type="button" className="sg-public__logout" onClick={() => void logout()}>
+                خروج
+              </button>
+            </>
+          ) : (
+            <Link href={`/login?next=${encodeURIComponent(pathname === "/login" ? "/overview" : pathname)}`}>
+              ورود
+            </Link>
+          )}
           <ThemeToggle />
         </nav>
       </header>

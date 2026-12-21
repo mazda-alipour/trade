@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CandleChart } from "@/components/CandleChart";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandMark } from "@/components/BrandMark";
+import { authApi, getUser, type AuthUser } from "@/lib/auth";
 import {
   api,
   DEMO_ANALYSTS,
@@ -217,6 +218,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
   const [demoMode, setDemoMode] = useState(false);
   const [needsToken, setNeedsToken] = useState(false);
   const [tokenDraft, setTokenDraft] = useState("");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [logCheck, setLogCheck] = useState<{ valid: boolean; entries: number } | null>(null);
   const [note, setNote] = useState("");
@@ -324,6 +326,10 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setAuthUser(getUser());
+  }, [needsToken]);
 
   useEffect(() => {
     if (demoMode || needsToken) return;
@@ -679,12 +685,37 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
             <p className="sg-small" style={{ margin: 0 }}>{TABS.find((t) => t.id === activeTab)?.sub}</p>
             <h1 style={{ margin: 0, fontSize: "var(--text-xl)", fontWeight: 700 }}>{TABS.find((t) => t.id === activeTab)?.title}</h1>
           </div>
-          <ThemeToggle />
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+            {authUser ? (
+              <>
+                <span className="sg-small sg-public__user">{authUser.name || authUser.email || authUser.phone}</span>
+                <button
+                  type="button"
+                  className="sg-btn sg-btn--glass sg-btn--sm"
+                  onClick={() => {
+                    void authApi.logout();
+                    setAuthUser(null);
+                    setNeedsToken(true);
+                  }}
+                >
+                  خروج
+                </button>
+              </>
+            ) : (
+              <Link href="/login?next=/overview" className="sg-btn sg-btn--glass sg-btn--sm">
+                ورود
+              </Link>
+            )}
+            <ThemeToggle />
+          </div>
         </header>
 
         {needsToken && (
           <div className="sg-glass sg-card" style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
-            <span className="sg-badge sg-badge--warning"><span className="sg-dot" />توکن API لازم است</span>
+            <span className="sg-badge sg-badge--warning"><span className="sg-dot" />احراز هویت لازم است</span>
+            <Link href="/login?next=/overview" className="sg-btn sg-btn--primary">
+              ورود با شماره یا گوگل
+            </Link>
             <input
               className="sg-input"
               style={{ flex: "1 1 220px" }}
