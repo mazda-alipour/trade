@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandMark } from "@/components/BrandMark";
+import { UserAvatar } from "@/components/UserAvatar";
 import { authApi, getUser, type AuthUser } from "@/lib/auth";
 
 const links = [
@@ -47,8 +48,9 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           ))}
           {user ? (
             <>
-              <span className="sg-public__user" title={user.email || user.phone || ""}>
-                {user.name || user.email || user.phone}
+              <span className="sg-public__user sg-user-chip" title={user.email || user.phone || ""}>
+                <UserAvatar user={user} size={26} />
+                <span className="sg-public__user">{user.name || user.email || user.phone}</span>
               </span>
               <button type="button" className="sg-public__logout" onClick={() => void logout()}>
                 خروج

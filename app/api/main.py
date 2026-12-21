@@ -74,6 +74,9 @@ class RiskConfigRequest(BaseModel):
 class ClaimRequest(BaseModel):
     claim: Claim
 
+class CommentCreate(BaseModel):
+    body: str = Field(min_length=2, max_length=2000)
+
 class OtpRequest(BaseModel):
     phone: str = Field(min_length=4, max_length=20)
 
@@ -832,14 +835,37 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
 
     @app.get("/content/blog")
     def public_blog_posts() -> list[dict[str, Any]]:
-        return content.list_posts(kind="blog", published_only=True)
+        posts = content.list_posts(kind="blog", published_only=True)
+        counts = content.comment_counts()
+        for post in posts:
+            post["comments"] = counts.get(post["slug"], 0)
+        return posts
 
     @app.get("/content/blog/{slug}")
     def public_blog_post(slug: str) -> dict[str, Any]:
         post = content.get_post_by_slug(slug)
         if not post or not post["published"]:
             raise HTTPException(status_code=404, detail="post not found")
+        post["comments"] = len(content.list_comments(slug))
         return post
+
+    @app.get("/content/blog-comments/counts")
+    def public_comment_counts() -> dict[str, int]:
+        return content.comment_counts()
+
+    @app.get("/content/blog/{slug}/comments")
+    def public_blog_comments(slug: str) -> list[dict[str, Any]]:
+        return content.list_comments(slug)
+
+    @app.post("/content/blog/{slug}/comments")
+    def create_blog_comment(slug: str, request: CommentCreate, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+        return _content_call(lambda: content.create_comment(slug, user, request.body))
+
+    @app.delete("/content/blog/comments/{comment_id}")
+    def delete_blog_comment(comment_id: str, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
+        if not _content_call(lambda: content.delete_comment(comment_id, user)):
+            raise HTTPException(status_code=404, detail="comment not found")
+        return {"deleted": True}
 
     # ---------- analysis sources + social connections ----------
 

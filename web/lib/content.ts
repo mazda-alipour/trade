@@ -8,6 +8,7 @@ export type PublicPost = {
   body: string;
   created_at: string;
   author_name?: string;
+  comments?: number;
 };
 
 function apiBase(): string {
@@ -32,6 +33,7 @@ function toPost(raw: PublicPost): Post {
     dateLabel: faDate.format(new Date(raw.created_at)),
     readingMinutes: Math.max(1, Math.round(words / 200)),
     category: raw.category || "تحلیل",
+    comments: raw.comments ?? 0,
     lead,
     sections: paragraphs.length > 1
       ? [{ heading: "متن کامل", paragraphs: paragraphs.slice(1) }]
@@ -60,14 +62,31 @@ export async function fetchPublicPost(slug: string): Promise<Post | null> {
   }
 }
 
+export async function getCommentCounts(): Promise<Record<string, number>> {
+  try {
+    const res = await fetch(`${apiBase()}/content/blog-comments/counts`, { cache: "no-store" });
+    if (!res.ok) return {};
+    return (await res.json()) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
 export async function getAllPosts(): Promise<Post[]> {
-  const dynamicPosts = await fetchPublicPosts();
+  const [dynamicPosts, counts] = await Promise.all([fetchPublicPosts(), getCommentCounts()]);
   const slugs = new Set(POSTS.map((post) => post.slug));
-  return [...POSTS, ...dynamicPosts.filter((post) => !slugs.has(post.slug))].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const merged = [...POSTS, ...dynamicPosts.filter((post) => !slugs.has(post.slug))].map((post) => ({
+    ...post,
+    comments: counts[post.slug] ?? post.comments ?? 0,
+  }));
+  return merged.sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
 export async function getAnyPost(slug: string): Promise<Post | null> {
   const staticPost = POSTS.find((post) => post.slug === slug);
-  if (staticPost) return staticPost;
+  if (staticPost) {
+    const counts = await getCommentCounts();
+    return { ...staticPost, comments: counts[slug] ?? 0 };
+  }
   return fetchPublicPost(slug);
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell } from "@/components/PublicShell";
-import { POSTS } from "@/lib/posts";
+import { getAllPosts } from "@/lib/content";
 import { SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -29,8 +29,10 @@ const features = [
   { href: "/journal", title: "ژورنال تصمیم", text: "ثبت دلیل تصمیم‌ها و بازخورد برای یادگیری مستمر و حسابرسی تصمیم." },
 ];
 
-export default function HomePage() {
-  const latest = POSTS.slice(0, 3);
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const latest = (await getAllPosts()).slice(0, 3);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "WebSite",

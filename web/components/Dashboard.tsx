@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CandleChart } from "@/components/CandleChart";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { UserAvatar } from "@/components/UserAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { authApi, isManager, ROLE_LABELS, type AuthConfig, type AuthUser } from "@/lib/auth";
 import { AdminPanel, DatasetsCard, FeedPanel, PlansPanel, SourcesPanel } from "@/components/WorkspacePanels";
@@ -743,7 +744,10 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
             {authUser ? (
               <>
-                <span className="sg-small sg-public__user">{authUser.name || authUser.email || authUser.phone}</span>
+                <span className="sg-small sg-public__user sg-user-chip" title={authUser.email || authUser.phone || ""}>
+                  <UserAvatar user={authUser} size={26} />
+                  <span className="sg-public__user">{authUser.name || authUser.email || authUser.phone}</span>
+                </span>
                 <button
                   type="button"
                   className="sg-btn sg-btn--glass sg-btn--sm"

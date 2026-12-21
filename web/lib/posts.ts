@@ -10,6 +10,7 @@ export type Post = {
   category: string;
   lead: string;
   sections: PostSection[];
+  comments?: number;
 };
 
 export const POSTS: Post[] = [

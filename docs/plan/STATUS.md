@@ -81,6 +81,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## Payments & social connections
 - [x] 16 پرداخت آنلاین پلن‌ها با زرین‌پال v4 (سندباکس فعال تا ثبت merchant)، قفل/آزادسازی محتوا، سفارش‌ها و callback idempotent؛ اتصال واقعی تلگرام (ربات)، OAuth 2.0 PKCE ایکس و تأیید توکن اینستاگرام/یوتیوب/لینکدین + انتشار خودکار توییت/مقاله به کانال‌های متصل؛ گزارش: `docs/plan/reports/16-payments-social.md`.
 
+## Blog, comments, avatar & scroll fix
+- [x] 17 رفع اسکرول سایدبار، نمایش آواتار گوگل در هدر عمومی/داشبورد، وبلاگ حرفه‌ای (مقاله ویژه، فیلتر/جستجو، ستون کناری، TOC، نوار پیشرفت مطالعه، اشتراک‌گذاری) و کامنت با احراز هویت و حذف توسط مالک/ادمین؛ گزارش: `docs/plan/reports/17-blog-comments-avatar-scroll.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 

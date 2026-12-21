@@ -157,6 +157,20 @@ class ContentStore:
             )
             con.execute(
                 """
+                CREATE TABLE IF NOT EXISTS blog_comments (
+                    id TEXT PRIMARY KEY,
+                    slug TEXT NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    author_name TEXT NOT NULL DEFAULT '',
+                    author_avatar TEXT,
+                    author_role TEXT NOT NULL DEFAULT 'consumer',
+                    body TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            con.execute(
+                """
                 CREATE TABLE IF NOT EXISTS post_deliveries (
                     id TEXT PRIMARY KEY,
                     post_id TEXT NOT NULL,
@@ -464,6 +478,58 @@ class ContentStore:
             else:
                 cur = con.execute("DELETE FROM feed_posts WHERE id = ? AND owner_id = ?", (post_id, owner_id))
         return cur.rowcount > 0
+
+    # ---------- blog comments ----------
+
+    def list_comments(self, slug: str) -> list[dict[str, Any]]:
+        with self._connect() as con:
+            rows = con.execute("SELECT * FROM blog_comments WHERE slug = ? ORDER BY created_at ASC", (slug,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def comment_counts(self) -> dict[str, int]:
+        with self._connect() as con:
+            rows = con.execute("SELECT slug, COUNT(*) AS total FROM blog_comments GROUP BY slug").fetchall()
+        return {row["slug"]: int(row["total"]) for row in rows}
+
+    def create_comment(self, slug: str, user: dict[str, Any], body: str) -> dict[str, Any]:
+        slug = (slug or "").strip().lower()
+        if not SLUG_RE.match(slug):
+            raise ContentError(404, "مقاله یافت نشد")
+        text = (body or "").strip()
+        if len(text) < 2:
+            raise ContentError(422, "متن نظر خیلی کوتاه است")
+        if len(text) > 2000:
+            raise ContentError(422, "متن نظر حداکثر ۲۰۰۰ کاراکتر است")
+        name = (user.get("name") or user.get("email") or user.get("phone") or "کاربر").strip()[:80]
+        comment = {
+            "id": f"cmt-{secrets.token_hex(5)}",
+            "slug": slug,
+            "user_id": user["id"],
+            "author_name": name,
+            "author_avatar": user.get("avatar"),
+            "author_role": user.get("role", "consumer"),
+            "body": text,
+            "created_at": _now_iso(),
+        }
+        with self._connect() as con:
+            con.execute(
+                """
+                INSERT INTO blog_comments (id, slug, user_id, author_name, author_avatar, author_role, body, created_at)
+                VALUES (:id, :slug, :user_id, :author_name, :author_avatar, :author_role, :body, :created_at)
+                """,
+                comment,
+            )
+        return comment
+
+    def delete_comment(self, comment_id: str, user: dict[str, Any]) -> bool:
+        with self._connect() as con:
+            row = con.execute("SELECT user_id FROM blog_comments WHERE id = ?", (comment_id,)).fetchone()
+            if not row:
+                return False
+            if user.get("role") != "admin" and row["user_id"] != user["id"]:
+                raise ContentError(403, "فقط نویسنده نظر یا ادمین می‌تواند آن را حذف کند")
+            con.execute("DELETE FROM blog_comments WHERE id = ?", (comment_id,))
+        return True
 
     # ---------- sources ----------
 
