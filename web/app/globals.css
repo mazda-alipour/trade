@@ -25,6 +25,39 @@ body {
   margin-inline: auto;
 }
 
+.sg-sidebar__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sg-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg-strong);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.sg-menu-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sg-tab-panel {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
 .sg-sidebar {
   position: sticky;
   top: var(--space-6);
@@ -64,8 +97,14 @@ body {
   gap: var(--space-1);
 }
 
-.sg-nav a {
+.sg-nav button {
   display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: start;
   align-items: center;
   gap: var(--space-3);
   padding: 10px var(--space-3);
@@ -77,12 +116,12 @@ body {
   transition: background var(--dur-fast), color var(--dur-fast);
 }
 
-.sg-nav a:hover {
+.sg-nav button:hover {
   background: var(--brand-gradient-soft);
   color: var(--text);
 }
 
-.sg-nav a[aria-current="page"] {
+.sg-nav button[aria-selected="true"] {
   color: var(--text);
   font-weight: 600;
   background: var(--glass-bg-strong);
@@ -98,7 +137,7 @@ body {
   box-shadow: none;
 }
 
-.sg-nav a[aria-current="page"] .sg-tile {
+.sg-nav button[aria-selected="true"] .sg-tile {
   background: var(--tile-bg);
   color: var(--text-on-brand);
   box-shadow: var(--tile-shadow);
@@ -554,26 +593,33 @@ body {
   .sg-sidebar {
     position: static;
     height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: var(--space-3);
     padding: var(--space-4);
   }
-  .sg-nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
+  .sg-menu-btn {
+    display: inline-flex;
   }
-  .sg-nav a {
-    padding: 6px 10px;
+  .sg-nav {
+    display: none;
+    width: 100%;
+    gap: var(--space-1);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+  .sg-nav.is-open {
+    display: grid;
+  }
+  .sg-nav button {
+    padding: 8px 10px;
   }
   .sg-nav .sg-tile {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
   }
   .sg-sidebar__foot {
-    display: none;
+    display: none !important;
   }
   .sg-main {
     gap: var(--space-4);
@@ -772,7 +818,7 @@ body {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-:root[data-theme="dark"] .sg-nav a[aria-current="page"] {
+:root[data-theme="dark"] .sg-nav button[aria-selected="true"] {
   background: linear-gradient(135deg, rgba(31, 173, 136, 0.20), rgba(138, 86, 50, 0.18));
   border: 1px solid rgba(224, 190, 150, 0.18);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px -12px rgba(120, 74, 42, 0.55);

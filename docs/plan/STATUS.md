@@ -60,6 +60,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## Deployment
 - [x] 9 استقرار دامنه: `tradeforce.ir` / `app` → web، `api` → API، `www` ریدایرکت؛ TLS با Let's Encrypt و edge nginx مشترک؛ `worker` فقط داخلی. گزارش: `docs/plan/reports/09-deploy-domain-qa.md`.
 
+## UI
+- [x] 10 تب‌های مستقل هدر و منوی همبرگری موبایل؛ گزارش: `docs/plan/reports/10-ui-tabs-mobile-nav.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 

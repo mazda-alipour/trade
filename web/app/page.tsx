@@ -166,6 +166,18 @@ function Icon({ name }: { name: string }) {
           <path d="M3 17l9 5 9-5" />
         </svg>
       );
+    case "menu":
+      return (
+        <svg {...common}>
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      );
+    case "close":
+      return (
+        <svg {...common}>
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      );
     default:
       return (
         <svg {...common}>
@@ -175,7 +187,20 @@ function Icon({ name }: { name: string }) {
   }
 }
 
+type TabId = "overview" | "signals" | "analysts" | "risk" | "journal" | "crawler" | "analysis";
+const TABS: { id: TabId; label: string; title: string; sub: string; icon: string }[] = [
+  { id: "overview", label: "نمای کلی", title: "نمای کلی بازار", sub: "داشبورد market-agnostic", icon: "grid" },
+  { id: "signals", label: "سیگنال‌ها", title: "سیگنال‌ها و شواهد", sub: "نمودار قیمت و کارت‌های سیگنال", icon: "spark" },
+  { id: "analysts", label: "تحلیلگران", title: "امتیاز تحلیلگران", sub: "نرخ برد، Brier و Elo", icon: "users" },
+  { id: "risk", label: "ریسک و kill-switch", title: "کنترل ریسک", sub: "قانون سخت در risk engine", icon: "shield" },
+  { id: "journal", label: "ژورنال", title: "ژورنال تصمیم", sub: "ثبت دلیل تصمیم‌ها و بازخورد", icon: "book" },
+  { id: "crawler", label: "داده کرالر", title: "مدیریت داده کرالر", sub: "گروه‌های داده و پگ‌ها", icon: "plug" },
+  { id: "analysis", label: "تسک‌های تحلیل", title: "مدیریت تسک‌های تحلیل", sub: "وضعیت، پیشرفت و کنترل اجرا", icon: "layers" },
+];
+
 export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [assets, setAssets] = useState<Asset[]>(DEMO_ASSETS);
   const [signals, setSignals] = useState<SignalCard[]>(DEMO_SIGNALS);
   const [analysts, setAnalysts] = useState<AnalystScore[]>(DEMO_ANALYSTS);
@@ -586,45 +611,46 @@ export default function HomePage() {
   return (
     <>
       <aside className="sg-sidebar sg-glass" aria-label="ناوبری">
-        <div className="sg-brand">
-          <div className="sg-tile" aria-hidden="true">
-            <Icon name="spark" />
+        <div className="sg-sidebar__top">
+          <div className="sg-brand">
+            <div className="sg-tile" aria-hidden="true">
+              <Icon name="spark" />
+            </div>
+            <div>
+              <div className="sg-brand__name">TradeForce</div>
+              <div className="sg-brand__sub">ابزار خصوصی تحلیل بازار</div>
+            </div>
           </div>
-          <div>
-            <div className="sg-brand__name">TradeForce</div>
-            <div className="sg-brand__sub">ابزار خصوصی تحلیل بازار</div>
-          </div>
+          <button
+            type="button"
+            className="sg-menu-btn"
+            aria-label={menuOpen ? "بستن منو" : "باز کردن منو"}
+            aria-expanded={menuOpen}
+            aria-controls="sg-nav"
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            <Icon name={menuOpen ? "close" : "menu"} />
+          </button>
         </div>
 
-        <nav className="sg-nav">
-          <a href="#overview" aria-current="page">
-            <span className="sg-tile" aria-hidden="true"><Icon name="grid" /></span>
-            نمای کلی
-          </a>
-          <a href="#signals">
-            <span className="sg-tile" aria-hidden="true"><Icon name="spark" /></span>
-            سیگنال‌ها
-          </a>
-          <a href="#analysts">
-            <span className="sg-tile" aria-hidden="true"><Icon name="users" /></span>
-            تحلیلگران
-          </a>
-          <a href="#risk">
-            <span className="sg-tile" aria-hidden="true"><Icon name="shield" /></span>
-            ریسک و kill-switch
-          </a>
-          <a href="#journal">
-            <span className="sg-tile" aria-hidden="true"><Icon name="book" /></span>
-            ژورنال
-          </a>
-          <a href="#crawler">
-            <span className="sg-tile" aria-hidden="true"><Icon name="plug" /></span>
-            داده کرالر
-          </a>
-          <a href="#analysis">
-            <span className="sg-tile" aria-hidden="true"><Icon name="layers" /></span>
-            تسک‌های تحلیل
-          </a>
+        <nav id="sg-nav" className={`sg-nav${menuOpen ? " is-open" : ""}`} role="tablist" aria-label="بخش‌های داشبورد" aria-orientation="vertical">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`tab-${t.id}`}
+              aria-selected={activeTab === t.id}
+              aria-controls={`panel-${t.id}`}
+              onClick={() => {
+                setActiveTab(t.id);
+                setMenuOpen(false);
+              }}
+            >
+              <span className="sg-tile" aria-hidden="true"><Icon name={t.icon} /></span>
+              {t.label}
+            </button>
+          ))}
         </nav>
 
         <div className="sg-sidebar__foot" style={{ marginTop: "auto", display: "grid", gap: "var(--space-3)" }}>
@@ -641,8 +667,8 @@ export default function HomePage() {
       <main className="sg-main">
         <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)" }}>
           <div>
-            <p className="sg-small" style={{ margin: 0 }}>داشبورد market-agnostic</p>
-            <h1 style={{ margin: 0, fontSize: "var(--text-xl)", fontWeight: 700 }}>نمای کلی بازار</h1>
+            <p className="sg-small" style={{ margin: 0 }}>{TABS.find((t) => t.id === activeTab)?.sub}</p>
+            <h1 style={{ margin: 0, fontSize: "var(--text-xl)", fontWeight: 700 }}>{TABS.find((t) => t.id === activeTab)?.title}</h1>
           </div>
           <ThemeToggle />
         </header>
@@ -665,562 +691,588 @@ export default function HomePage() {
           </div>
         )}
 
-        <section id="overview" className="sg-grid-2 sg-rise" style={{ "--i": 0 } as React.CSSProperties}>
-          <div className="sg-hero">
-            <div>
-              <p className="sg-hero__eyebrow">TradeForce · تصمیم بدون شواهد ممنوع</p>
-              <h2 className="sg-hero__title">اعتبارسنجی سخت، اجرای کنترل‌شده</h2>
-              <p className="sg-hero__text">
-                خروجی‌ها فقط با شواهد، شرط ابطال و عبور از gate آماری (walk-forward/CPCV/DSR/PBO) منتشر می‌شوند؛ اجرای واقعی خودکار با سقف ضرر و kill-switch.
-              </p>
+        {activeTab === "overview" && (
+          <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" className="sg-tab-panel">
+          <section className="sg-grid-2 sg-rise" style={{ "--i": 0 } as React.CSSProperties}>
+            <div className="sg-hero">
+              <div>
+                <p className="sg-hero__eyebrow">TradeForce · تصمیم بدون شواهد ممنوع</p>
+                <h2 className="sg-hero__title">اعتبارسنجی سخت، اجرای کنترل‌شده</h2>
+                <p className="sg-hero__text">
+                  خروجی‌ها فقط با شواهد، شرط ابطال و عبور از gate آماری (walk-forward/CPCV/DSR/PBO) منتشر می‌شوند؛ اجرای واقعی خودکار با سقف ضرر و kill-switch.
+                </p>
+              </div>
+              <div className="sg-hero__badge">
+                <span className="sg-dot" style={{ background: halted ? "#fff" : "#fff" }} />
+                {halted ? "ریسک متوقف است" : "ریسک فعال · سقف ۵٪ ماهانه"}
+              </div>
             </div>
-            <div className="sg-hero__badge">
-              <span className="sg-dot" style={{ background: halted ? "#fff" : "#fff" }} />
-              {halted ? "ریسک متوقف است" : "ریسک فعال · سقف ۵٪ ماهانه"}
+  
+            <div className="sg-glass sg-card sg-card--interactive">
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">وضعیت سیستم</h3>
+                  <p className="sg-card__sub">یکپارچگی لاگ تغییرناپذیر و اتصال</p>
+                </div>
+                <div className="sg-tile" aria-hidden="true"><Icon name="shield" /></div>
+              </div>
+              <dl className="sg-kv">
+                <dt>لاگ تغییرناپذیر</dt>
+                <dd>{logCheck ? (logCheck.valid ? "معتبر" : "نامعتبر") : demoMode ? "نمایشی" : "—"}</dd>
+                <dt>تعداد رکورد لاگ</dt>
+                <dd>{logCheck ? faNum.format(logCheck.entries) : "—"}</dd>
+                <dt>سرمایه تخصیص‌یافته</dt>
+                <dd>{faPrice.format(risk.allocated_capital)} واحد</dd>
+                <dt>سود/زیان محقق‌شده ماه</dt>
+                <dd style={{ color: risk.month_realized_pnl < 0 ? "var(--danger)" : "var(--success)" }}>
+                  {risk.month_realized_pnl < 0 ? "−" : "+"}{faPrice.format(Math.abs(risk.month_realized_pnl))} واحد
+                </dd>
+                <dt>وضعیت kill-switch</dt>
+                <dd>{risk.kill_switch ? "فعال" : "غیرفعال"}</dd>
+              </dl>
+              {demoMode && (
+                <div className="sg-alert" style={{ marginTop: "var(--space-4)" }}>
+                  API در دسترس نیست؛ داده‌های نمایشی برای پیش‌نمایش رابط نشان داده می‌شود.
+                </div>
+              )}
             </div>
+          </section>
+  
+          <section className="sg-stats">
+            {stats.map((s, i) => (
+              <div key={s.label} className="sg-glass sg-card sg-card--interactive sg-stat sg-rise" style={{ "--i": i + 1 } as React.CSSProperties}>
+                <div>
+                  <p className="sg-stat__label">{s.label}</p>
+                  <p className="sg-stat__value">{s.value}</p>
+                  <span className="sg-small" style={{ marginTop: 4, display: "inline-block" }}>{s.delta}</span>
+                </div>
+                <div className="sg-tile" aria-hidden="true"><Icon name={s.icon} /></div>
+              </div>
+            ))}
+          </section>
           </div>
+        )}
 
-          <div className="sg-glass sg-card sg-card--interactive">
-            <div className="sg-card__head">
-              <div>
-                <h3 className="sg-card__title">وضعیت سیستم</h3>
-                <p className="sg-card__sub">یکپارچگی لاگ تغییرناپذیر و اتصال</p>
+        {activeTab === "signals" && (
+          <div id="panel-signals" role="tabpanel" aria-labelledby="tab-signals" className="sg-tab-panel">
+          <section className="sg-grid-2">
+            <div className="sg-glass sg-card sg-rise" style={{ "--i": 5 } as React.CSSProperties}>
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">نمودار و شواهد</h3>
+                  <p className="sg-card__sub">{activeAsset ? `${activeAsset.symbol} · ${marketLabel[activeAsset.market] ?? activeAsset.market} · ${activeAsset.timeframe}` : activeSymbol}</p>
+                </div>
+                <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                  {(demoMode ? DEMO_ASSETS : assets).slice(0, 5).map((a) => (
+                    <button
+                      key={a.symbol}
+                      type="button"
+                      onClick={() => void selectSymbol(a.symbol)}
+                      className={`sg-btn ${a.symbol === activeSymbol ? "sg-btn--primary" : "sg-btn--glass"}`}
+                      style={{ height: 36, paddingInline: "var(--space-3)", fontSize: "var(--text-xs)" }}
+                    >
+                      {a.symbol}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="sg-tile" aria-hidden="true"><Icon name="shield" /></div>
+              <CandleChart candles={candles} />
             </div>
-            <dl className="sg-kv">
-              <dt>لاگ تغییرناپذیر</dt>
-              <dd>{logCheck ? (logCheck.valid ? "معتبر" : "نامعتبر") : demoMode ? "نمایشی" : "—"}</dd>
-              <dt>تعداد رکورد لاگ</dt>
-              <dd>{logCheck ? faNum.format(logCheck.entries) : "—"}</dd>
-              <dt>سرمایه تخصیص‌یافته</dt>
-              <dd>{faPrice.format(risk.allocated_capital)} واحد</dd>
-              <dt>سود/زیان محقق‌شده ماه</dt>
-              <dd style={{ color: risk.month_realized_pnl < 0 ? "var(--danger)" : "var(--success)" }}>
-                {risk.month_realized_pnl < 0 ? "−" : "+"}{faPrice.format(Math.abs(risk.month_realized_pnl))} واحد
-              </dd>
-              <dt>وضعیت kill-switch</dt>
-              <dd>{risk.kill_switch ? "فعال" : "غیرفعال"}</dd>
-            </dl>
-            {demoMode && (
-              <div className="sg-alert" style={{ marginTop: "var(--space-4)" }}>
-                API در دسترس نیست؛ داده‌های نمایشی برای پیش‌نمایش رابط نشان داده می‌شود.
+  
+            <div className="sg-glass sg-card sg-rise" style={{ "--i": 6 } as React.CSSProperties}>
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">کارت‌های سیگنال</h3>
+                  <p className="sg-card__sub">هر سیگنال: شواهد، اطمینان و شرط ابطال</p>
+                </div>
+                <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(signals.length)} سیگنال</span>
               </div>
-            )}
-          </div>
-        </section>
-
-        <section className="sg-stats">
-          {stats.map((s, i) => (
-            <div key={s.label} className="sg-glass sg-card sg-card--interactive sg-stat sg-rise" style={{ "--i": i + 1 } as React.CSSProperties}>
-              <div>
-                <p className="sg-stat__label">{s.label}</p>
-                <p className="sg-stat__value">{s.value}</p>
-                <span className="sg-small" style={{ marginTop: 4, display: "inline-block" }}>{s.delta}</span>
-              </div>
-              <div className="sg-tile" aria-hidden="true"><Icon name={s.icon} /></div>
-            </div>
-          ))}
-        </section>
-
-        <section className="sg-grid-2">
-          <div id="signals" className="sg-glass sg-card sg-rise" style={{ "--i": 5 } as React.CSSProperties}>
-            <div className="sg-card__head">
-              <div>
-                <h3 className="sg-card__title">نمودار و شواهد</h3>
-                <p className="sg-card__sub">{activeAsset ? `${activeAsset.symbol} · ${marketLabel[activeAsset.market] ?? activeAsset.market} · ${activeAsset.timeframe}` : activeSymbol}</p>
-              </div>
-              <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
-                {(demoMode ? DEMO_ASSETS : assets).slice(0, 5).map((a) => (
-                  <button
-                    key={a.symbol}
-                    type="button"
-                    onClick={() => void selectSymbol(a.symbol)}
-                    className={`sg-btn ${a.symbol === activeSymbol ? "sg-btn--primary" : "sg-btn--glass"}`}
-                    style={{ height: 36, paddingInline: "var(--space-3)", fontSize: "var(--text-xs)" }}
-                  >
-                    {a.symbol}
-                  </button>
+              <div className="sg-stack" style={{ maxHeight: 460, overflowY: "auto", paddingInlineEnd: 4 }}>
+                {signals.map((sig) => (
+                  <article key={sig.id} className="sg-signal">
+                    <div className="sg-signal__top">
+                      <div>
+                        <span className="sg-signal__asset">{sig.asset}</span>{" "}
+                        <span className="sg-small">{marketLabel[sig.market] ?? sig.market} · {sig.timeframe}</span>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <span className="sg-badge sg-badge--info">{sig.regime}</span>
+                        <span className={`sg-badge ${actionClass[sig.action] || "sg-badge--info"}`}>
+                          <span className="sg-dot" />
+                          {actionLabel[sig.action] || sig.action}
+                        </span>
+                      </div>
+                    </div>
+                    <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--text-2)" }}>{sig.thesis}</p>
+                    <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", fontSize: "var(--text-xs)" }}>
+                      <span>اطمینان: <strong>{faPct.format(sig.confidence)}</strong></span>
+                      <span>ابطال: <strong style={{ color: "var(--warning)" }}>{sig.invalidation}</strong></span>
+                    </div>
+                    <details>
+                      <summary className="sg-small" style={{ cursor: "pointer" }}>شواهد ({faNum.format(sig.evidence.length)})</summary>
+                      <ul style={{ margin: "8px 0 0", paddingInlineStart: 18, fontSize: "var(--text-xs)", color: "var(--text-2)" }}>
+                        {sig.evidence.map((e, idx) => (
+                          <li key={idx}><strong>{e.kind}</strong> · {e.ref}: {e.summary}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  </article>
                 ))}
               </div>
             </div>
-            <CandleChart candles={candles} />
+          </section>
           </div>
+        )}
 
-          <div className="sg-glass sg-card sg-rise" style={{ "--i": 6 } as React.CSSProperties}>
+        {activeTab === "analysts" && (
+          <div id="panel-analysts" role="tabpanel" aria-labelledby="tab-analysts" className="sg-tab-panel">
+          <section className="sg-glass sg-card sg-rise" style={{ "--i": 7 } as React.CSSProperties}>
             <div className="sg-card__head">
               <div>
-                <h3 className="sg-card__title">کارت‌های سیگنال</h3>
-                <p className="sg-card__sub">هر سیگنال: شواهد، اطمینان و شرط ابطال</p>
+                <h3 className="sg-card__title">امتیاز تحلیلگران</h3>
+                <p className="sg-card__sub">شفاف و قابل بازتولید: نرخ برد، Brier و Elo</p>
               </div>
-              <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(signals.length)} سیگنال</span>
-            </div>
-            <div className="sg-stack" style={{ maxHeight: 460, overflowY: "auto", paddingInlineEnd: 4 }}>
-              {signals.map((sig) => (
-                <article key={sig.id} className="sg-signal">
-                  <div className="sg-signal__top">
-                    <div>
-                      <span className="sg-signal__asset">{sig.asset}</span>{" "}
-                      <span className="sg-small">{marketLabel[sig.market] ?? sig.market} · {sig.timeframe}</span>
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span className="sg-badge sg-badge--info">{sig.regime}</span>
-                      <span className={`sg-badge ${actionClass[sig.action] || "sg-badge--info"}`}>
-                        <span className="sg-dot" />
-                        {actionLabel[sig.action] || sig.action}
-                      </span>
-                    </div>
-                  </div>
-                  <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--text-2)" }}>{sig.thesis}</p>
-                  <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", fontSize: "var(--text-xs)" }}>
-                    <span>اطمینان: <strong>{faPct.format(sig.confidence)}</strong></span>
-                    <span>ابطال: <strong style={{ color: "var(--warning)" }}>{sig.invalidation}</strong></span>
-                  </div>
-                  <details>
-                    <summary className="sg-small" style={{ cursor: "pointer" }}>شواهد ({faNum.format(sig.evidence.length)})</summary>
-                    <ul style={{ margin: "8px 0 0", paddingInlineStart: 18, fontSize: "var(--text-xs)", color: "var(--text-2)" }}>
-                      {sig.evidence.map((e, idx) => (
-                        <li key={idx}><strong>{e.kind}</strong> · {e.ref}: {e.summary}</li>
-                      ))}
-                    </ul>
-                  </details>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="analysts" className="sg-glass sg-card sg-rise" style={{ "--i": 7 } as React.CSSProperties}>
-          <div className="sg-card__head">
-            <div>
-              <h3 className="sg-card__title">امتیاز تحلیلگران</h3>
-              <p className="sg-card__sub">شفاف و قابل بازتولید: نرخ برد، Brier و Elo</p>
-            </div>
-            <span className="sg-badge sg-badge--success"><span className="sg-dot" />شفافیت روش</span>
-          </div>
-          <div className="sg-table-wrap">
-            <table className="sg-table">
-              <thead>
-                <tr>
-                  <th>تحلیلگر / کانال</th>
-                  <th>ادعاهای حل‌شده</th>
-                  <th>نرخ برد</th>
-                  <th>Brier</th>
-                  <th>Elo</th>
-                  <th>وضعیت</th>
-                </tr>
-              </thead>
-              <tbody>
-                {analysts.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="sg-muted">هنوز ادعایی ثبت و حل نشده است.</td>
-                  </tr>
-                )}
-                {analysts.map((a) => (
-                  <tr key={a.analyst_id}>
-                    <td style={{ fontWeight: 600 }}>{a.analyst_id}</td>
-                    <td className="sg-mono">{faNum.format(a.resolved)}</td>
-                    <td className="sg-mono">{faPct.format(a.hit_rate)}</td>
-                    <td className="sg-mono">{a.brier === null ? "—" : faNum.format(Math.round(a.brier * 1000) / 1000)}</td>
-                    <td className="sg-mono">{faNum.format(Math.round(a.elo))}</td>
-                    <td>
-                      <span className={`sg-badge ${a.hit_rate >= 0.55 ? "sg-badge--success" : a.hit_rate >= 0.45 ? "sg-badge--info" : "sg-badge--warning"}`}>
-                        <span className="sg-dot" />
-                        {a.hit_rate >= 0.55 ? "قابل اتکا" : a.hit_rate >= 0.45 ? "خنثی" : "نیازمند پایش"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="sg-grid-2">
-          <div id="risk" className="sg-glass sg-card sg-rise" style={{ "--i": 8 } as React.CSSProperties}>
-            <div className="sg-card__head">
-              <div>
-                <h3 className="sg-card__title">کنترل ریسک</h3>
-                <p className="sg-card__sub">قانون سخت در risk engine، نه پرامپت LLM</p>
-              </div>
-              <div className="sg-tile" aria-hidden="true"><Icon name="shield" /></div>
-            </div>
-            <dl className="sg-kv" style={{ marginBottom: "var(--space-4)" }}>
-              <dt>سرمایه تخصیص‌یافته</dt>
-              <dd>{faPrice.format(risk.allocated_capital)} واحد</dd>
-              <dt>سقف ضرر ماهانه</dt>
-              <dd>{faNum.format(risk.max_monthly_loss_pct)}٪ ({faPrice.format(risk.monthly_loss_limit ?? risk.allocated_capital * risk.max_monthly_loss_pct / 100)} واحد)</dd>
-              <dt>مصرف سقف</dt>
-              <dd>{faPct.format(Math.min(1, Math.abs(Math.min(0, risk.month_realized_pnl)) / (risk.monthly_loss_limit ?? 1)))}</dd>
-              <dt>وضعیت</dt>
-              <dd>
-                <span className={`sg-badge ${halted ? "sg-badge--danger" : "sg-badge--success"}`}>
-                  <span className="sg-dot" />
-                  {halted ? "متوقف (halted)" : "فعال"}
-                </span>
-              </dd>
-            </dl>
-            <button type="button" className={`sg-btn ${risk.kill_switch ? "sg-btn--glass" : "sg-btn--danger"}`} onClick={() => void toggleKill()} disabled={busy}>
-              {risk.kill_switch ? "آزادسازی kill-switch" : "فعال‌سازی kill-switch"}
-            </button>
-            <p className="sg-small" style={{ marginTop: "var(--space-3)" }}>
-              فعال‌سازی/آزادسازی فقط با توکن مالک؛ در حالت متوقف هیچ سفارشی پذیرفته نمی‌شود.
-            </p>
-          </div>
-
-          <div id="journal" className="sg-glass sg-card sg-rise" style={{ "--i": 9 } as React.CSSProperties}>
-            <div className="sg-card__head">
-              <div>
-                <h3 className="sg-card__title">ژورنال تصمیم</h3>
-                <p className="sg-card__sub">ثبت دلیل تصمیم‌ها و بازخورد</p>
-              </div>
-              <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(journal.length)} یادداشت</span>
-            </div>
-            <div style={{ display: "flex", gap: "var(--space-2)" }}>
-              <input
-                className="sg-input"
-                placeholder="یادداشت جدید…"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void submitNote();
-                }}
-                aria-label="یادداشت ژورنال"
-              />
-              <button type="button" className="sg-btn sg-btn--primary" onClick={() => void submitNote()} disabled={!note.trim()}>
-                ثبت
-              </button>
-            </div>
-            <ul style={{ listStyle: "none", padding: 0, margin: "var(--space-4) 0 0", display: "grid", gap: "var(--space-3)" }}>
-              {journal.map((j) => (
-                <li key={j.id} style={{ padding: "var(--space-3)", borderRadius: "var(--radius-sm)", background: "var(--surface-2)", border: "1px solid var(--border)" }}>
-                  <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>{j.body}</p>
-                  <p className="sg-small" style={{ margin: "4px 0 0" }}>
-                    {new Date(j.ts).toLocaleDateString("fa-IR")} · {new Date(j.ts).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-
-        <section id="crawler" className="sg-rise" style={{ "--i": 10 } as React.CSSProperties}>
-          <div className="sg-glass sg-card" style={{ marginBottom: "var(--space-5)" }}>
-            <div className="sg-card__head">
-              <div>
-                <h3 className="sg-card__title">مدیریت داده کرالر</h3>
-                <p className="sg-card__sub">گروه‌های داده و پگ‌ها؛ پسیو برای تحویل/به‌روزرسانی و اکتیو برای استریم قیمت لحظه‌ای</p>
-              </div>
-              <span className={`sg-badge ${crawlerModeClass[crawlerStatus.mode] || "sg-badge--info"}`}>
-                <span className="sg-dot" />
-                {crawlerModeLabel[crawlerStatus.mode] || crawlerStatus.mode}
-              </span>
-            </div>
-            <div className="sg-stat-grid">
-              <div className="sg-stat">
-                <span className="sg-stat__label">گروه‌ها</span>
-                <strong className="sg-stat__value">{faNum.format(groups.length)}</strong>
-              </div>
-              <div className="sg-stat">
-                <span className="sg-stat__label">پگ‌ها</span>
-                <strong className="sg-stat__value">{faNum.format(pegs.length)}</strong>
-              </div>
-              <div className="sg-stat">
-                <span className="sg-stat__label">رکورد ذخیره‌شده</span>
-                <strong className="sg-stat__value">{formatCount(crawlerStatus.records)}</strong>
-              </div>
-              <div className="sg-stat">
-                <span className="sg-stat__label">استریم‌های فعال</span>
-                <strong className="sg-stat__value">{faNum.format(crawlerStatus.active_streams.length)}</strong>
-              </div>
-              <div className="sg-stat">
-                <span className="sg-stat__label">آخرین همگام‌سازی</span>
-                <strong className="sg-stat__value sg-stat__value--sm">{formatDateTime(crawlerStatus.last_sync_at)}</strong>
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "center", marginTop: "var(--space-4)" }}>
-              <button type="button" className="sg-btn sg-btn--primary" onClick={() => void syncAllCrawler()} disabled={crawlerBusy !== null}>
-                {crawlerBusy === "all" ? "در حال همگام‌سازی…" : "همگام‌سازی همه پگ‌های پسیو"}
-              </button>
-              <span className="sg-small">
-                {crawlerStatus.configured ? `CRAWLER_API_URL تنظیم شده` : "CRAWLER_API_URL تنظیم نشده؛ در حالت شبیه‌ساز/آفلاین"} · {" "}
-                {crawlerStatus.reachable === null ? "وضعیت اتصال نامشخص" : crawlerStatus.reachable ? "کرالر در دسترس" : "کرالر در دسترس نیست"}
-              </span>
-            </div>
-          </div>
-
-          <div className="sg-glass sg-card" style={{ marginBottom: "var(--space-5)" }}>
-            <div className="sg-card__head">
-              <div>
-                <h3 className="sg-card__title">گروه‌های داده</h3>
-                <p className="sg-card__sub">شبکه‌های اجتماعی، تحلیلگران، احساسات، قیمت و دسته‌های سفارشی</p>
-              </div>
-              <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(groups.length)} گروه</span>
+              <span className="sg-badge sg-badge--success"><span className="sg-dot" />شفافیت روش</span>
             </div>
             <div className="sg-table-wrap">
               <table className="sg-table">
                 <thead>
                   <tr>
-                    <th>گروه</th>
-                    <th>دسته</th>
-                    <th>پلتفرم</th>
-                    <th>حالت</th>
-                    <th>پگ‌ها</th>
-                    <th>رکورد</th>
-                    <th>آخرین تحویل</th>
+                    <th>تحلیلگر / کانال</th>
+                    <th>ادعاهای حل‌شده</th>
+                    <th>نرخ برد</th>
+                    <th>Brier</th>
+                    <th>Elo</th>
                     <th>وضعیت</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {groups.map((g) => {
-                    const groupPegs = pegs.filter((p) => p.group_id === g.id);
-                    return (
-                      <tr key={g.id}>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{g.name}</div>
-                          <div className="sg-small sg-mono">{g.id}</div>
-                        </td>
-                        <td><span className="sg-badge sg-badge--info">{categoryLabel[g.category] || g.category}</span></td>
-                        <td className="sg-mono">{g.platform || "—"}</td>
-                        <td>
-                          <span className={`sg-badge ${g.mode === "active" ? "sg-badge--warning" : "sg-badge--success"}`}>
-                            <span className="sg-dot" />{modeLabel[g.mode] || g.mode}
-                          </span>
-                        </td>
-                        <td className="sg-mono">{faNum.format(groupPegs.length)}</td>
-                        <td className="sg-mono">{formatCount(g.record_count)}</td>
-                        <td className="sg-small">{formatDateTime(g.last_delivery_at)}</td>
-                        <td>
-                          <span className={`sg-badge ${g.enabled ? "sg-badge--success" : "sg-badge--warning"}`}>
-                            <span className="sg-dot" />{g.enabled ? "فعال" : "غیرفعال"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {analysts.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="sg-muted">هنوز ادعایی ثبت و حل نشده است.</td>
+                    </tr>
+                  )}
+                  {analysts.map((a) => (
+                    <tr key={a.analyst_id}>
+                      <td style={{ fontWeight: 600 }}>{a.analyst_id}</td>
+                      <td className="sg-mono">{faNum.format(a.resolved)}</td>
+                      <td className="sg-mono">{faPct.format(a.hit_rate)}</td>
+                      <td className="sg-mono">{a.brier === null ? "—" : faNum.format(Math.round(a.brier * 1000) / 1000)}</td>
+                      <td className="sg-mono">{faNum.format(Math.round(a.elo))}</td>
+                      <td>
+                        <span className={`sg-badge ${a.hit_rate >= 0.55 ? "sg-badge--success" : a.hit_rate >= 0.45 ? "sg-badge--info" : "sg-badge--warning"}`}>
+                          <span className="sg-dot" />
+                          {a.hit_rate >= 0.55 ? "قابل اتکا" : a.hit_rate >= 0.45 ? "خنثی" : "نیازمند پایش"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-            <form className="sg-form-row" onSubmit={submitGroup}>
-              <input className="sg-input" placeholder="نام گروه جدید (مثلاً کانال‌های اقتصادی)" value={groupName} onChange={(e) => setGroupName(e.target.value)} aria-label="نام گروه" required />
-              <input className="sg-input" placeholder="پلتفرم (telegram, x, …)" value={groupPlatform} onChange={(e) => setGroupPlatform(e.target.value)} aria-label="پلتفرم گروه" />
-              <select className="sg-input" value={groupCategory} onChange={(e) => setGroupCategory(e.target.value)} aria-label="دسته گروه">
-                <option value="social">شبکه اجتماعی</option>
-                <option value="analyst">تحلیلگر</option>
-                <option value="sentiment">احساسات</option>
-                <option value="price">قیمت</option>
-                <option value="macro">کلان</option>
-                <option value="other">سایر</option>
-              </select>
-              <select className="sg-input" value={groupMode} onChange={(e) => setGroupMode(e.target.value as CrawlerMode)} aria-label="حالت گروه">
-                <option value="passive">پسیو (تحویل/همگام‌سازی)</option>
-                <option value="active">اکتیو (استریم لحظه‌ای)</option>
-              </select>
-              <button type="submit" className="sg-btn sg-btn--primary" disabled={crawlerBusy !== null || !groupName.trim()}>
-                افزودن گروه
-              </button>
-            </form>
+          </section>
           </div>
+        )}
 
-          <div className="sg-glass sg-card">
+        {activeTab === "risk" && (
+          <div id="panel-risk" role="tabpanel" aria-labelledby="tab-risk" className="sg-tab-panel">
+            <div className="sg-glass sg-card sg-rise" style={{ "--i": 8 } as React.CSSProperties}>
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">کنترل ریسک</h3>
+                  <p className="sg-card__sub">قانون سخت در risk engine، نه پرامپت LLM</p>
+                </div>
+                <div className="sg-tile" aria-hidden="true"><Icon name="shield" /></div>
+              </div>
+              <dl className="sg-kv" style={{ marginBottom: "var(--space-4)" }}>
+                <dt>سرمایه تخصیص‌یافته</dt>
+                <dd>{faPrice.format(risk.allocated_capital)} واحد</dd>
+                <dt>سقف ضرر ماهانه</dt>
+                <dd>{faNum.format(risk.max_monthly_loss_pct)}٪ ({faPrice.format(risk.monthly_loss_limit ?? risk.allocated_capital * risk.max_monthly_loss_pct / 100)} واحد)</dd>
+                <dt>مصرف سقف</dt>
+                <dd>{faPct.format(Math.min(1, Math.abs(Math.min(0, risk.month_realized_pnl)) / (risk.monthly_loss_limit ?? 1)))}</dd>
+                <dt>وضعیت</dt>
+                <dd>
+                  <span className={`sg-badge ${halted ? "sg-badge--danger" : "sg-badge--success"}`}>
+                    <span className="sg-dot" />
+                    {halted ? "متوقف (halted)" : "فعال"}
+                  </span>
+                </dd>
+              </dl>
+              <button type="button" className={`sg-btn ${risk.kill_switch ? "sg-btn--glass" : "sg-btn--danger"}`} onClick={() => void toggleKill()} disabled={busy}>
+                {risk.kill_switch ? "آزادسازی kill-switch" : "فعال‌سازی kill-switch"}
+              </button>
+              <p className="sg-small" style={{ marginTop: "var(--space-3)" }}>
+                فعال‌سازی/آزادسازی فقط با توکن مالک؛ در حالت متوقف هیچ سفارشی پذیرفته نمی‌شود.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "journal" && (
+          <div id="panel-journal" role="tabpanel" aria-labelledby="tab-journal" className="sg-tab-panel">
+            <div className="sg-glass sg-card sg-rise" style={{ "--i": 9 } as React.CSSProperties}>
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">ژورنال تصمیم</h3>
+                  <p className="sg-card__sub">ثبت دلیل تصمیم‌ها و بازخورد</p>
+                </div>
+                <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(journal.length)} یادداشت</span>
+              </div>
+              <div style={{ display: "flex", gap: "var(--space-2)" }}>
+                <input
+                  className="sg-input"
+                  placeholder="یادداشت جدید…"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void submitNote();
+                  }}
+                  aria-label="یادداشت ژورنال"
+                />
+                <button type="button" className="sg-btn sg-btn--primary" onClick={() => void submitNote()} disabled={!note.trim()}>
+                  ثبت
+                </button>
+              </div>
+              <ul style={{ listStyle: "none", padding: 0, margin: "var(--space-4) 0 0", display: "grid", gap: "var(--space-3)" }}>
+                {journal.map((j) => (
+                  <li key={j.id} style={{ padding: "var(--space-3)", borderRadius: "var(--radius-sm)", background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+                    <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>{j.body}</p>
+                    <p className="sg-small" style={{ margin: "4px 0 0" }}>
+                      {new Date(j.ts).toLocaleDateString("fa-IR")} · {new Date(j.ts).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "crawler" && (
+          <div id="panel-crawler" role="tabpanel" aria-labelledby="tab-crawler" className="sg-tab-panel">
+          <section className="sg-rise" style={{ "--i": 10 } as React.CSSProperties}>
+            <div className="sg-glass sg-card" style={{ marginBottom: "var(--space-5)" }}>
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">مدیریت داده کرالر</h3>
+                  <p className="sg-card__sub">گروه‌های داده و پگ‌ها؛ پسیو برای تحویل/به‌روزرسانی و اکتیو برای استریم قیمت لحظه‌ای</p>
+                </div>
+                <span className={`sg-badge ${crawlerModeClass[crawlerStatus.mode] || "sg-badge--info"}`}>
+                  <span className="sg-dot" />
+                  {crawlerModeLabel[crawlerStatus.mode] || crawlerStatus.mode}
+                </span>
+              </div>
+              <div className="sg-stat-grid">
+                <div className="sg-stat">
+                  <span className="sg-stat__label">گروه‌ها</span>
+                  <strong className="sg-stat__value">{faNum.format(groups.length)}</strong>
+                </div>
+                <div className="sg-stat">
+                  <span className="sg-stat__label">پگ‌ها</span>
+                  <strong className="sg-stat__value">{faNum.format(pegs.length)}</strong>
+                </div>
+                <div className="sg-stat">
+                  <span className="sg-stat__label">رکورد ذخیره‌شده</span>
+                  <strong className="sg-stat__value">{formatCount(crawlerStatus.records)}</strong>
+                </div>
+                <div className="sg-stat">
+                  <span className="sg-stat__label">استریم‌های فعال</span>
+                  <strong className="sg-stat__value">{faNum.format(crawlerStatus.active_streams.length)}</strong>
+                </div>
+                <div className="sg-stat">
+                  <span className="sg-stat__label">آخرین همگام‌سازی</span>
+                  <strong className="sg-stat__value sg-stat__value--sm">{formatDateTime(crawlerStatus.last_sync_at)}</strong>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "center", marginTop: "var(--space-4)" }}>
+                <button type="button" className="sg-btn sg-btn--primary" onClick={() => void syncAllCrawler()} disabled={crawlerBusy !== null}>
+                  {crawlerBusy === "all" ? "در حال همگام‌سازی…" : "همگام‌سازی همه پگ‌های پسیو"}
+                </button>
+                <span className="sg-small">
+                  {crawlerStatus.configured ? `CRAWLER_API_URL تنظیم شده` : "CRAWLER_API_URL تنظیم نشده؛ در حالت شبیه‌ساز/آفلاین"} · {" "}
+                  {crawlerStatus.reachable === null ? "وضعیت اتصال نامشخص" : crawlerStatus.reachable ? "کرالر در دسترس" : "کرالر در دسترس نیست"}
+                </span>
+              </div>
+            </div>
+  
+            <div className="sg-glass sg-card" style={{ marginBottom: "var(--space-5)" }}>
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">گروه‌های داده</h3>
+                  <p className="sg-card__sub">شبکه‌های اجتماعی، تحلیلگران، احساسات، قیمت و دسته‌های سفارشی</p>
+                </div>
+                <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(groups.length)} گروه</span>
+              </div>
+              <div className="sg-table-wrap">
+                <table className="sg-table">
+                  <thead>
+                    <tr>
+                      <th>گروه</th>
+                      <th>دسته</th>
+                      <th>پلتفرم</th>
+                      <th>حالت</th>
+                      <th>پگ‌ها</th>
+                      <th>رکورد</th>
+                      <th>آخرین تحویل</th>
+                      <th>وضعیت</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {groups.map((g) => {
+                      const groupPegs = pegs.filter((p) => p.group_id === g.id);
+                      return (
+                        <tr key={g.id}>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{g.name}</div>
+                            <div className="sg-small sg-mono">{g.id}</div>
+                          </td>
+                          <td><span className="sg-badge sg-badge--info">{categoryLabel[g.category] || g.category}</span></td>
+                          <td className="sg-mono">{g.platform || "—"}</td>
+                          <td>
+                            <span className={`sg-badge ${g.mode === "active" ? "sg-badge--warning" : "sg-badge--success"}`}>
+                              <span className="sg-dot" />{modeLabel[g.mode] || g.mode}
+                            </span>
+                          </td>
+                          <td className="sg-mono">{faNum.format(groupPegs.length)}</td>
+                          <td className="sg-mono">{formatCount(g.record_count)}</td>
+                          <td className="sg-small">{formatDateTime(g.last_delivery_at)}</td>
+                          <td>
+                            <span className={`sg-badge ${g.enabled ? "sg-badge--success" : "sg-badge--warning"}`}>
+                              <span className="sg-dot" />{g.enabled ? "فعال" : "غیرفعال"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <form className="sg-form-row" onSubmit={submitGroup}>
+                <input className="sg-input" placeholder="نام گروه جدید (مثلاً کانال‌های اقتصادی)" value={groupName} onChange={(e) => setGroupName(e.target.value)} aria-label="نام گروه" required />
+                <input className="sg-input" placeholder="پلتفرم (telegram, x, …)" value={groupPlatform} onChange={(e) => setGroupPlatform(e.target.value)} aria-label="پلتفرم گروه" />
+                <select className="sg-input" value={groupCategory} onChange={(e) => setGroupCategory(e.target.value)} aria-label="دسته گروه">
+                  <option value="social">شبکه اجتماعی</option>
+                  <option value="analyst">تحلیلگر</option>
+                  <option value="sentiment">احساسات</option>
+                  <option value="price">قیمت</option>
+                  <option value="macro">کلان</option>
+                  <option value="other">سایر</option>
+                </select>
+                <select className="sg-input" value={groupMode} onChange={(e) => setGroupMode(e.target.value as CrawlerMode)} aria-label="حالت گروه">
+                  <option value="passive">پسیو (تحویل/همگام‌سازی)</option>
+                  <option value="active">اکتیو (استریم لحظه‌ای)</option>
+                </select>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={crawlerBusy !== null || !groupName.trim()}>
+                  افزودن گروه
+                </button>
+              </form>
+            </div>
+  
+            <div className="sg-glass sg-card">
+              <div className="sg-card__head">
+                <div>
+                  <h3 className="sg-card__title">پگ‌ها و جریان‌های داده</h3>
+                  <p className="sg-card__sub">هر پگ یک زیرجریان داده است؛ حالت اختصاصی می‌تواند حالت گروه را بازنویسی کند</p>
+                </div>
+                <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(pegs.length)} پگ</span>
+              </div>
+              <div className="sg-table-wrap">
+                <table className="sg-table">
+                  <thead>
+                    <tr>
+                      <th>پگ</th>
+                      <th>گروه</th>
+                      <th>نوع</th>
+                      <th>حالت مؤثر</th>
+                      <th>رکورد</th>
+                      <th>آخرین قیمت / وضعیت</th>
+                      <th>عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pegs.map((p) => {
+                      const isActive = p.effective_mode === "active";
+                      const streaming = crawlerStatus.active_streams.includes(p.id) || p.status === "streaming";
+                      const tick = ticks[p.id]?.[0];
+                      const tickPrice = tick && typeof tick.payload.price === "number" ? faDecimal.format(tick.payload.price) : null;
+                      return (
+                        <tr key={p.id}>
+                          <td>
+                            <div style={{ fontWeight: 600 }}>{p.name}</div>
+                            <div className="sg-small sg-mono">{p.id}{p.target ? ` → ${p.target}` : ""}</div>
+                          </td>
+                          <td className="sg-mono sg-small">{p.group_id}</td>
+                          <td className="sg-mono sg-small">{p.kind}</td>
+                          <td>
+                            <span className={`sg-badge ${isActive ? "sg-badge--warning" : "sg-badge--success"}`}>
+                              <span className="sg-dot" />{modeLabel[p.effective_mode] || p.effective_mode}
+                              {p.mode ? " (اختصاصی)" : ""}
+                            </span>
+                          </td>
+                          <td className="sg-mono">{formatCount(p.record_count)}</td>
+                          <td>
+                            {tickPrice ? (
+                              <span className="sg-mono" style={{ fontWeight: 600 }}>{tickPrice}</span>
+                            ) : (
+                              <span className={`sg-badge ${p.status === "error" ? "sg-badge--danger" : p.status === "streaming" ? "sg-badge--success" : "sg-badge--info"}`}>
+                                <span className="sg-dot" />{p.status}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                              {isActive ? (
+                                streaming ? (
+                                  <button type="button" className="sg-btn sg-btn--glass sg-btn--sm" onClick={() => void stopStream(p.id)} disabled={crawlerBusy !== null}>
+                                    توقف استریم
+                                  </button>
+                                ) : (
+                                  <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void startStream(p.id)} disabled={crawlerBusy !== null || !p.enabled}>
+                                    شروع استریم
+                                  </button>
+                                )
+                              ) : (
+                                <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void syncPeg(p.id)} disabled={crawlerBusy !== null || !p.enabled}>
+                                  {crawlerBusy === p.id ? "…" : "همگام‌سازی"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <form className="sg-form-row" onSubmit={submitPeg}>
+                <select className="sg-input" value={pegGroup} onChange={(e) => setPegGroup(e.target.value)} aria-label="گروه پگ">
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+                <input className="sg-input" placeholder="نام پگ جدید" value={pegName} onChange={(e) => setPegName(e.target.value)} aria-label="نام پگ" required />
+                <input className="sg-input" placeholder="نوع (channel, comments, stream…)" value={pegKind} onChange={(e) => setPegKind(e.target.value)} aria-label="نوع پگ" />
+                <input className="sg-input" placeholder="هدف (مثلاً کانال یا نماد)" value={pegTarget} onChange={(e) => setPegTarget(e.target.value)} aria-label="هدف پگ" />
+                <select className="sg-input" value={pegMode} onChange={(e) => setPegMode(e.target.value as "" | CrawlerMode)} aria-label="حالت پگ">
+                  <option value="">ارث‌بری از گروه</option>
+                  <option value="passive">پسیو</option>
+                  <option value="active">اکتیو</option>
+                </select>
+                <button type="submit" className="sg-btn sg-btn--primary" disabled={crawlerBusy !== null || !pegName.trim()}>
+                  افزودن پگ
+                </button>
+              </form>
+            </div>
+          </section>
+          </div>
+        )}
+
+        {activeTab === "analysis" && (
+          <div id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" className="sg-tab-panel">
+          <section className="sg-glass sg-card sg-rise" style={{ "--i": 11 } as React.CSSProperties}>
             <div className="sg-card__head">
               <div>
-                <h3 className="sg-card__title">پگ‌ها و جریان‌های داده</h3>
-                <p className="sg-card__sub">هر پگ یک زیرجریان داده است؛ حالت اختصاصی می‌تواند حالت گروه را بازنویسی کند</p>
+                <h3 className="sg-card__title">مدیریت تسک‌های تحلیل</h3>
+                <p className="sg-card__sub">تسک‌های سنگین مثل تحلیل احساس روی ۱۰۰ میلیون کامنت؛ وضعیت، پیشرفت و کنترل اجرا</p>
               </div>
-              <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(pegs.length)} پگ</span>
+              <span className="sg-badge sg-badge--info">
+                <span className="sg-dot" />{faNum.format(tasks.length)} تسک · {faNum.format(tasks.filter((t) => t.status === "running").length)} در حال اجرا
+              </span>
             </div>
-            <div className="sg-table-wrap">
-              <table className="sg-table">
-                <thead>
-                  <tr>
-                    <th>پگ</th>
-                    <th>گروه</th>
-                    <th>نوع</th>
-                    <th>حالت مؤثر</th>
-                    <th>رکورد</th>
-                    <th>آخرین قیمت / وضعیت</th>
-                    <th>عملیات</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pegs.map((p) => {
-                    const isActive = p.effective_mode === "active";
-                    const streaming = crawlerStatus.active_streams.includes(p.id) || p.status === "streaming";
-                    const tick = ticks[p.id]?.[0];
-                    const tickPrice = tick && typeof tick.payload.price === "number" ? faDecimal.format(tick.payload.price) : null;
-                    return (
-                      <tr key={p.id}>
-                        <td>
-                          <div style={{ fontWeight: 600 }}>{p.name}</div>
-                          <div className="sg-small sg-mono">{p.id}{p.target ? ` → ${p.target}` : ""}</div>
-                        </td>
-                        <td className="sg-mono sg-small">{p.group_id}</td>
-                        <td className="sg-mono sg-small">{p.kind}</td>
-                        <td>
-                          <span className={`sg-badge ${isActive ? "sg-badge--warning" : "sg-badge--success"}`}>
-                            <span className="sg-dot" />{modeLabel[p.effective_mode] || p.effective_mode}
-                            {p.mode ? " (اختصاصی)" : ""}
-                          </span>
-                        </td>
-                        <td className="sg-mono">{formatCount(p.record_count)}</td>
-                        <td>
-                          {tickPrice ? (
-                            <span className="sg-mono" style={{ fontWeight: 600 }}>{tickPrice}</span>
-                          ) : (
-                            <span className={`sg-badge ${p.status === "error" ? "sg-badge--danger" : p.status === "streaming" ? "sg-badge--success" : "sg-badge--info"}`}>
-                              <span className="sg-dot" />{p.status}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
-                            {isActive ? (
-                              streaming ? (
-                                <button type="button" className="sg-btn sg-btn--glass sg-btn--sm" onClick={() => void stopStream(p.id)} disabled={crawlerBusy !== null}>
-                                  توقف استریم
-                                </button>
-                              ) : (
-                                <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void startStream(p.id)} disabled={crawlerBusy !== null || !p.enabled}>
-                                  شروع استریم
-                                </button>
-                              )
-                            ) : (
-                              <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void syncPeg(p.id)} disabled={crawlerBusy !== null || !p.enabled}>
-                                {crawlerBusy === p.id ? "…" : "همگام‌سازی"}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <form className="sg-form-row" onSubmit={submitPeg}>
-              <select className="sg-input" value={pegGroup} onChange={(e) => setPegGroup(e.target.value)} aria-label="گروه پگ">
+  
+            <form className="sg-form-row" onSubmit={submitTask}>
+              <input className="sg-input" style={{ flex: "2 1 260px" }} placeholder="نام تسک" value={taskName} onChange={(e) => setTaskName(e.target.value)} aria-label="نام تسک" required />
+              <select className="sg-input" value={taskKind} onChange={(e) => setTaskKind(e.target.value as AnalysisTaskKind)} aria-label="نوع تحلیل">
+                <option value="sentiment">تحلیل احساس</option>
+                <option value="claim_extraction">استخراج ادعا</option>
+                <option value="entity_extraction">استخراج موجودیت</option>
+                <option value="aggregation">تجمیع داده</option>
+                <option value="custom">سفارشی</option>
+              </select>
+              <select className="sg-input" value={taskGroup} onChange={(e) => setTaskGroup(e.target.value)} aria-label="گروه داده">
+                <option value="">بدون گروه</option>
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>{g.name}</option>
                 ))}
               </select>
-              <input className="sg-input" placeholder="نام پگ جدید" value={pegName} onChange={(e) => setPegName(e.target.value)} aria-label="نام پگ" required />
-              <input className="sg-input" placeholder="نوع (channel, comments, stream…)" value={pegKind} onChange={(e) => setPegKind(e.target.value)} aria-label="نوع پگ" />
-              <input className="sg-input" placeholder="هدف (مثلاً کانال یا نماد)" value={pegTarget} onChange={(e) => setPegTarget(e.target.value)} aria-label="هدف پگ" />
-              <select className="sg-input" value={pegMode} onChange={(e) => setPegMode(e.target.value as "" | CrawlerMode)} aria-label="حالت پگ">
-                <option value="">ارث‌بری از گروه</option>
-                <option value="passive">پسیو</option>
-                <option value="active">اکتیو</option>
-              </select>
-              <button type="submit" className="sg-btn sg-btn--primary" disabled={crawlerBusy !== null || !pegName.trim()}>
-                افزودن پگ
+              <input className="sg-input" inputMode="numeric" placeholder="تعداد کل آیتم‌ها" value={taskTotal} onChange={(e) => setTaskTotal(e.target.value.replace(/[^0-9]/g, ""))} aria-label="تعداد کل آیتم‌ها" />
+              <input className="sg-input" placeholder="واحد (متن کامنت، پیام…)" value={taskUnit} onChange={(e) => setTaskUnit(e.target.value)} aria-label="واحد آیتم" />
+              <button type="submit" className="sg-btn sg-btn--primary" disabled={taskBusy !== null || !taskName.trim()}>
+                {taskBusy === "create" ? "در حال ایجاد…" : "ایجاد تسک"}
               </button>
             </form>
-          </div>
-        </section>
-
-        <section id="analysis" className="sg-glass sg-card sg-rise" style={{ "--i": 11 } as React.CSSProperties}>
-          <div className="sg-card__head">
-            <div>
-              <h3 className="sg-card__title">مدیریت تسک‌های تحلیل</h3>
-              <p className="sg-card__sub">تسک‌های سنگین مثل تحلیل احساس روی ۱۰۰ میلیون کامنت؛ وضعیت، پیشرفت و کنترل اجرا</p>
-            </div>
-            <span className="sg-badge sg-badge--info">
-              <span className="sg-dot" />{faNum.format(tasks.length)} تسک · {faNum.format(tasks.filter((t) => t.status === "running").length)} در حال اجرا
-            </span>
-          </div>
-
-          <form className="sg-form-row" onSubmit={submitTask}>
-            <input className="sg-input" style={{ flex: "2 1 260px" }} placeholder="نام تسک" value={taskName} onChange={(e) => setTaskName(e.target.value)} aria-label="نام تسک" required />
-            <select className="sg-input" value={taskKind} onChange={(e) => setTaskKind(e.target.value as AnalysisTaskKind)} aria-label="نوع تحلیل">
-              <option value="sentiment">تحلیل احساس</option>
-              <option value="claim_extraction">استخراج ادعا</option>
-              <option value="entity_extraction">استخراج موجودیت</option>
-              <option value="aggregation">تجمیع داده</option>
-              <option value="custom">سفارشی</option>
-            </select>
-            <select className="sg-input" value={taskGroup} onChange={(e) => setTaskGroup(e.target.value)} aria-label="گروه داده">
-              <option value="">بدون گروه</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>{g.name}</option>
-              ))}
-            </select>
-            <input className="sg-input" inputMode="numeric" placeholder="تعداد کل آیتم‌ها" value={taskTotal} onChange={(e) => setTaskTotal(e.target.value.replace(/[^0-9]/g, ""))} aria-label="تعداد کل آیتم‌ها" />
-            <input className="sg-input" placeholder="واحد (متن کامنت، پیام…)" value={taskUnit} onChange={(e) => setTaskUnit(e.target.value)} aria-label="واحد آیتم" />
-            <button type="submit" className="sg-btn sg-btn--primary" disabled={taskBusy !== null || !taskName.trim()}>
-              {taskBusy === "create" ? "در حال ایجاد…" : "ایجاد تسک"}
-            </button>
-          </form>
-          {taskError && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }}>{taskError}</p>}
-
-          <div className="sg-task-list" style={{ marginTop: "var(--space-5)" }}>
-            {tasks.length === 0 && <p className="sg-muted">هنوز تسکی ثبت نشده است.</p>}
-            {tasks.map((t) => {
-              const group = groups.find((g) => g.id === t.group_id);
-              const result = t.result as Record<string, unknown> | null;
-              return (
-                <article key={t.id} className="sg-task">
-                  <div className="sg-task__head">
-                    <div>
-                      <h4 className="sg-task__title">{t.name}</h4>
-                      <p className="sg-small" style={{ margin: "4px 0 0" }}>
-                        {taskKindLabel[t.kind] || t.kind}
-                        {group ? ` · ${group.name}` : ""} · شناسه <span className="sg-mono">{t.id}</span>
-                      </p>
+            {taskError && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }}>{taskError}</p>}
+  
+            <div className="sg-task-list" style={{ marginTop: "var(--space-5)" }}>
+              {tasks.length === 0 && <p className="sg-muted">هنوز تسکی ثبت نشده است.</p>}
+              {tasks.map((t) => {
+                const group = groups.find((g) => g.id === t.group_id);
+                const result = t.result as Record<string, unknown> | null;
+                return (
+                  <article key={t.id} className="sg-task">
+                    <div className="sg-task__head">
+                      <div>
+                        <h4 className="sg-task__title">{t.name}</h4>
+                        <p className="sg-small" style={{ margin: "4px 0 0" }}>
+                          {taskKindLabel[t.kind] || t.kind}
+                          {group ? ` · ${group.name}` : ""} · شناسه <span className="sg-mono">{t.id}</span>
+                        </p>
+                      </div>
+                      <span className={`sg-badge ${taskStatusClass[t.status] || "sg-badge--info"}`}>
+                        <span className="sg-dot" />{taskStatusLabel[t.status] || t.status}
+                      </span>
                     </div>
-                    <span className={`sg-badge ${taskStatusClass[t.status] || "sg-badge--info"}`}>
-                      <span className="sg-dot" />{taskStatusLabel[t.status] || t.status}
-                    </span>
-                  </div>
-                  <div className="sg-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(t.progress)} aria-label={`پیشرفت ${t.name}`}>
-                    <div className="sg-progress__bar" style={{ width: `${Math.min(100, Math.max(0, t.progress))}%` }} />
-                  </div>
-                  <div className="sg-task__meta">
-                    <span className="sg-mono">{faDecimal.format(t.progress)}٪</span>
-                    <span>{formatCount(t.processed_items)} از {formatCount(t.total_items)} {t.unit}</span>
-                    <span>دسته {faNum.format(t.batch_size)}تایی</span>
-                    {t.started_at && <span>شروع: {formatDateTime(t.started_at)}</span>}
-                    {t.finished_at && <span>پایان: {formatDateTime(t.finished_at)}</span>}
-                  </div>
-                  {t.error && <p className="sg-small" style={{ color: "var(--danger)", margin: "var(--space-2) 0 0" }}>{t.error}</p>}
-                  {result && (
-                    <div className="sg-task__result">
-                      {typeof result.positive === "number" && (
-                        <>
-                          <span>مثبت: <strong>{faNum.format(result.positive)}</strong></span>
-                          <span>منفی: <strong>{faNum.format(Number(result.negative ?? 0))}</strong></span>
-                          <span>خنثی: <strong>{faNum.format(Number(result.neutral ?? 0))}</strong></span>
-                          <span>سوگیری: <strong>{faDecimal.format(Number(result.bias ?? 0))}</strong></span>
-                        </>
+                    <div className="sg-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(t.progress)} aria-label={`پیشرفت ${t.name}`}>
+                      <div className="sg-progress__bar" style={{ width: `${Math.min(100, Math.max(0, t.progress))}%` }} />
+                    </div>
+                    <div className="sg-task__meta">
+                      <span className="sg-mono">{faDecimal.format(t.progress)}٪</span>
+                      <span>{formatCount(t.processed_items)} از {formatCount(t.total_items)} {t.unit}</span>
+                      <span>دسته {faNum.format(t.batch_size)}تایی</span>
+                      {t.started_at && <span>شروع: {formatDateTime(t.started_at)}</span>}
+                      {t.finished_at && <span>پایان: {formatDateTime(t.finished_at)}</span>}
+                    </div>
+                    {t.error && <p className="sg-small" style={{ color: "var(--danger)", margin: "var(--space-2) 0 0" }}>{t.error}</p>}
+                    {result && (
+                      <div className="sg-task__result">
+                        {typeof result.positive === "number" && (
+                          <>
+                            <span>مثبت: <strong>{faNum.format(result.positive)}</strong></span>
+                            <span>منفی: <strong>{faNum.format(Number(result.negative ?? 0))}</strong></span>
+                            <span>خنثی: <strong>{faNum.format(Number(result.neutral ?? 0))}</strong></span>
+                            <span>سوگیری: <strong>{faDecimal.format(Number(result.bias ?? 0))}</strong></span>
+                          </>
+                        )}
+                        {typeof result.sample_size === "number" && <span>نمونه تحلیل‌شده: {faNum.format(result.sample_size)}</span>}
+                        {typeof result.analyzer === "string" && <span className="sg-mono">{result.analyzer}</span>}
+                        {result.simulated === true && <span className="sg-badge sg-badge--info">شبیه‌سازی</span>}
+                      </div>
+                    )}
+                    <div className="sg-task__actions">
+                      {t.status === "queued" && (
+                        <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void handleTaskAction(t.id, "start")} disabled={taskBusy !== null}>شروع</button>
                       )}
-                      {typeof result.sample_size === "number" && <span>نمونه تحلیل‌شده: {faNum.format(result.sample_size)}</span>}
-                      {typeof result.analyzer === "string" && <span className="sg-mono">{result.analyzer}</span>}
-                      {result.simulated === true && <span className="sg-badge sg-badge--info">شبیه‌سازی</span>}
+                      {t.status === "running" && (
+                        <button type="button" className="sg-btn sg-btn--glass sg-btn--sm" onClick={() => void handleTaskAction(t.id, "pause")} disabled={taskBusy !== null}>توقف موقت</button>
+                      )}
+                      {t.status === "paused" && (
+                        <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void handleTaskAction(t.id, "resume")} disabled={taskBusy !== null}>ادامه</button>
+                      )}
+                      {(t.status === "queued" || t.status === "running" || t.status === "paused") && (
+                        <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void handleTaskAction(t.id, "cancel")} disabled={taskBusy !== null}>لغو</button>
+                      )}
+                      {(t.status === "failed" || t.status === "cancelled") && (
+                        <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void handleTaskAction(t.id, "retry")} disabled={taskBusy !== null}>اجرای مجدد</button>
+                      )}
                     </div>
-                  )}
-                  <div className="sg-task__actions">
-                    {t.status === "queued" && (
-                      <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void handleTaskAction(t.id, "start")} disabled={taskBusy !== null}>شروع</button>
-                    )}
-                    {t.status === "running" && (
-                      <button type="button" className="sg-btn sg-btn--glass sg-btn--sm" onClick={() => void handleTaskAction(t.id, "pause")} disabled={taskBusy !== null}>توقف موقت</button>
-                    )}
-                    {t.status === "paused" && (
-                      <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void handleTaskAction(t.id, "resume")} disabled={taskBusy !== null}>ادامه</button>
-                    )}
-                    {(t.status === "queued" || t.status === "running" || t.status === "paused") && (
-                      <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void handleTaskAction(t.id, "cancel")} disabled={taskBusy !== null}>لغو</button>
-                    )}
-                    {(t.status === "failed" || t.status === "cancelled") && (
-                      <button type="button" className="sg-btn sg-btn--primary sg-btn--sm" onClick={() => void handleTaskAction(t.id, "retry")} disabled={taskBusy !== null}>اجرای مجدد</button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
           </div>
-        </section>
+        )}
+
 
         <footer className="sg-small" style={{ textAlign: "center", paddingBlock: "var(--space-4)" }}>
           TradeForce · ابزار خصوصی · {loading ? "در حال همگام‌سازی…" : demoMode ? "داده نمایشی" : "داده زنده"}
