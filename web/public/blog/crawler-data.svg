@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="کرالر پسیو و اکتیو و جریان داده">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#061a22"/>
+      <stop offset="0.55" stop-color="#0d3a3f"/>
+      <stop offset="1" stop-color="#3f2c1c"/>
+    </linearGradient>
+    <linearGradient id="node" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ff2d8"/>
+      <stop offset="1" stop-color="#1fad88"/>
+    </linearGradient>
+    <linearGradient id="node2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5c99a"/>
+      <stop offset="1" stop-color="#b0653a"/>
+    </linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="44"/></filter>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="940" cy="130" r="210" fill="#2e9fb0" opacity="0.25" filter="url(#blur)"/>
+  <circle cx="220" cy="560" r="200" fill="#c98a52" opacity="0.24" filter="url(#blur)"/>
+  <g opacity="0.15" stroke="#ffffff" stroke-width="1">
+    <path d="M0 160H1200M0 315H1200M0 470H1200M300 0V630M600 0V630M900 0V630"/>
+  </g>
+  <g stroke="#7ff0cf" stroke-width="2.5" opacity="0.55" fill="none">
+    <path d="M250 315 C380 220 470 220 600 315"/>
+    <path d="M250 315 C380 410 470 410 600 315"/>
+    <path d="M600 315 C720 200 820 200 950 315"/>
+    <path d="M600 315 C720 430 820 430 950 315"/>
+  </g>
+  <g stroke="#f0b07d" stroke-width="2.5" opacity="0.55" fill="none">
+    <path d="M250 315 C360 315 470 130 600 315"/>
+    <path d="M600 315 C730 315 840 500 950 315"/>
+  </g>
+  <g>
+    <circle cx="250" cy="315" r="64" fill="url(#node)"/>
+    <text x="250" y="323" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#06231d">PASSIVE</text>
+    <circle cx="600" cy="315" r="78" fill="#0d2f2a" stroke="#7ff0cf" stroke-width="3"/>
+    <text x="600" y="310" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#eafff8">PEGS</text>
+    <text x="600" y="338" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#9fe8d6">immutable log</text>
+    <circle cx="950" cy="315" r="64" fill="url(#node2)"/>
+    <text x="950" y="323" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2a170c">ACTIVE</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="16" fill="#d8f4ee">
+    <rect x="70" y="70" width="360" height="46" rx="23" fill="#0b2b24" fill-opacity="0.7" stroke="#7ff0cf" stroke-opacity="0.35"/>
+    <circle cx="96" cy="93" r="7" fill="#7ff0cf"/>
+    <text x="114" y="99">Social &amp; text streams · passive sync</text>
+    <rect x="770" y="514" width="360" height="46" rx="23" fill="#2b1a10" fill-opacity="0.7" stroke="#f0a36b" stroke-opacity="0.4"/>
+    <circle cx="796" cy="537" r="7" fill="#f0a36b"/>
+    <text x="814" y="543">Live price ticks · active stream</text>
+  </g>
+  <text x="110" y="590" fill="#ffffff" font-family="Arial, sans-serif" font-size="26" font-weight="700" opacity="0.9">TradeForce</text>
+</svg>

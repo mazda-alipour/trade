@@ -89,6 +89,8 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
               <span>{post.dateLabel}</span>
               <span>{faNum.format(post.comments || 0)} دیدگاه</span>
             </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="sg-article-cover" src={post.cover} alt={post.title} />
           </header>
 
           <div className="sg-glass sg-card sg-article-body">
@@ -143,6 +145,10 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
           <div className="sg-post-grid">
             {relatedPosts.map((p) => (
               <article key={p.slug} className="sg-glass sg-card sg-post-card">
+                <Link href={`/blog/${p.slug}`} className="sg-post-card__media" aria-label={p.title}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.cover} alt={p.title} loading="lazy" />
+                </Link>
                 <span className="sg-badge sg-badge--info">{p.category}</span>
                 <h3 className="sg-card__title">
                   <Link href={`/blog/${p.slug}`}>{p.title}</Link>

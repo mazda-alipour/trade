@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="وبلاگ TradeForce">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e7d63"/>
+      <stop offset="0.55" stop-color="#3f5a3a"/>
+      <stop offset="1" stop-color="#8a5632"/>
+    </linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="50"/></filter>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="120" r="230" fill="#ffffff" opacity="0.16" filter="url(#blur)"/>
+  <circle cx="160" cy="560" r="210" fill="#000000" opacity="0.18" filter="url(#blur)"/>
+  <g opacity="0.18" stroke="#ffffff" stroke-width="1.5" fill="none">
+    <path d="M80 480 L220 420 L340 450 L470 350 L600 380 L730 280 L860 300 L990 210 L1120 170"/>
+    <path d="M80 520 L220 470 L340 490 L470 410 L600 430 L730 350 L860 370 L990 300 L1120 260" opacity="0.6"/>
+  </g>
+  <text x="80" y="190" fill="#ffffff" font-family="Arial, sans-serif" font-size="64" font-weight="800">TradeForce</text>
+  <text x="84" y="240" fill="#eafff8" font-family="Arial, sans-serif" font-size="22" letter-spacing="2" opacity="0.85">MARKET ANALYSIS JOURNAL</text>
+</svg>

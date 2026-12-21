@@ -105,7 +105,10 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
 
           {featured && (
             <article className="sg-glass sg-card sg-post-featured">
-              <Link href={`/blog/${featured.slug}`} className="sg-post-featured__cover" aria-label={featured.title} />
+              <Link href={`/blog/${featured.slug}`} className="sg-post-featured__cover" aria-label={featured.title}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={featured.cover} alt={featured.title} />
+              </Link>
               <div className="sg-post-featured__body">
                 <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", flexWrap: "wrap" }}>
                   <span className="sg-badge sg-badge--info">{featured.category}</span>
@@ -129,7 +132,10 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
             <div className="sg-post-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
               {rest.map((post) => (
                 <article key={post.slug} className="sg-glass sg-card sg-post-card">
-                  <Link href={`/blog/${post.slug}`} className="sg-post-card__cover" aria-label={post.title} />
+                  <Link href={`/blog/${post.slug}`} className="sg-post-card__media" aria-label={post.title}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={post.cover} alt={post.title} loading="lazy" />
+                  </Link>
                   <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", flexWrap: "wrap" }}>
                     <span className="sg-badge sg-badge--info">{post.category}</span>
                     <span className="sg-small">{post.dateLabel}</span>

@@ -84,6 +84,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## Blog, comments, avatar & scroll fix
 - [x] 17 رفع اسکرول سایدبار، نمایش آواتار گوگل در هدر عمومی/داشبورد، وبلاگ حرفه‌ای (مقاله ویژه، فیلتر/جستجو، ستون کناری، TOC، نوار پیشرفت مطالعه، اشتراک‌گذاری) و کامنت با احراز هویت و حذف توسط مالک/ادمین؛ گزارش: `docs/plan/reports/17-blog-comments-avatar-scroll.md`.
 
+## Blog covers
+- [x] 18 تصاویر کاور محلی SVG برای مقاله‌های وبلاگ، فیلد `cover_url` برای مقاله‌های داینامیک با اعتبارسنجی، نمایش کاور در لیست/مقاله ویژه/صفحه مقاله/مقاله‌های مرتبط/خانه و کپی `public` در Docker؛ گزارش: `docs/plan/reports/18-blog-covers.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 

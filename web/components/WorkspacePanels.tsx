@@ -336,6 +336,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [category, setCategory] = useState("تحلیل");
+  const [coverUrl, setCoverUrl] = useState("");
   const [body, setBody] = useState("");
   const [published, setPublished] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -370,6 +371,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
         slug: kind === "blog" && slug.trim() ? slug.trim().toLowerCase() : null,
         category: category.trim() || "تحلیل",
         body: body.trim(),
+        cover_url: kind === "blog" && coverUrl.trim() ? coverUrl.trim() : null,
         published: kind === "tweet" ? true : published,
       });
       const deliveries = created.deliveries || [];
@@ -380,6 +382,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
       else setNotice(`نوشته ثبت شد؛ ${faNum.format(sent)} ارسال موفق و ${faNum.format(failed.length)} ارسال ناموفق: ${failed.map((d) => `${PROVIDER_LABEL[d.provider] || d.provider} (${d.error || "خطا"})`).join("، ")}`);
       setTitle("");
       setSlug("");
+      setCoverUrl("");
       setBody("");
       await load();
     } catch (err) {
@@ -418,6 +421,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
               <>
                 <input className="sg-input" style={{ flex: "2 1 240px" }} placeholder="عنوان مقاله" value={title} onChange={(e) => setTitle(e.target.value)} required aria-label="عنوان مقاله" />
                 <input className="sg-input" style={{ flex: "1 1 180px" }} dir="ltr" placeholder="slug (اختیاری، انگلیسی)" value={slug} onChange={(e) => setSlug(e.target.value)} aria-label="اسلاگ مقاله" />
+                <input className="sg-input" style={{ flex: "2 1 240px" }} dir="ltr" placeholder="آدرس تصویر کاور (https://… یا /blog/…)" value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} aria-label="تصویر کاور مقاله" />
                 <input className="sg-input" style={{ flex: "1 1 140px" }} placeholder="دسته‌بندی" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="دسته‌بندی" />
               </>
             )}

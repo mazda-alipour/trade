@@ -85,7 +85,28 @@ def test_blog_comments_flow(tmp_path):
     assert public_post["comments"] == 1
     listed_posts = {p["slug"]: p for p in client.get("/content/blog").json()}
     assert listed_posts["qa-blog-post"]["comments"] == 1
+    # cover image: validated, stored and exposed publicly
+    bad_cover = client.post(
+        "/content/posts",
+        json={"kind": "blog", "title": "کاور بد", "slug": "bad-cover", "body": "متن", "cover_url": "javascript:alert(1)"},
+        headers=admin_headers,
+    )
+    assert bad_cover.status_code == 422
+    cover_post = client.post(
+        "/content/posts",
+        json={"kind": "blog", "title": "مقاله با کاور", "slug": "covered-post", "body": "متن", "cover_url": "/blog/risk-shield.svg"},
+        headers=admin_headers,
+    )
+    assert cover_post.status_code == 200 and cover_post.json()["cover_url"] == "/blog/risk-shield.svg"
+    assert client.get("/content/blog/covered-post").json()["cover_url"] == "/blog/risk-shield.svg"
+    patched = client.patch(
+        f"/content/posts/{cover_post.json()['id']}",
+        json={"cover_url": "https://example.com/cover.jpg"},
+        headers=admin_headers,
+    )
+    assert patched.status_code == 200 and patched.json()["cover_url"] == "https://example.com/cover.jpg"
     assert client.delete(f"/content/posts/{post.json()['id']}", headers=admin_headers).status_code == 200
+    assert client.delete(f"/content/posts/{cover_post.json()['id']}", headers=admin_headers).status_code == 200
 
 
 def test_google_user_avatar_persisted(tmp_path):

@@ -412,6 +412,7 @@ export type PostPayload = {
   slug?: string | null;
   category: string;
   body: string;
+  cover_url?: string | null;
   published: boolean;
 };
 

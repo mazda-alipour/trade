@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="اعتبارسنجی CPCV، DSR و PBO">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08202a"/>
+      <stop offset="0.6" stop-color="#123f4a"/>
+      <stop offset="1" stop-color="#4b3322"/>
+    </linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.04"/>
+    </linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="42"/></filter>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="140" r="210" fill="#2e9fb0" opacity="0.28" filter="url(#blur)"/>
+  <circle cx="200" cy="560" r="190" fill="#c98a52" opacity="0.28" filter="url(#blur)"/>
+  <g transform="translate(80 90)">
+    <rect width="1040" height="450" rx="28" fill="url(#g)" stroke="#ffffff" stroke-opacity="0.18"/>
+    <text x="40" y="54" fill="#dff6fb" font-family="Arial, sans-serif" font-size="20" letter-spacing="3" opacity="0.85">CPCV · DSR · PBO</text>
+    <g transform="translate(40 92)">
+      <rect width="600" height="300" rx="18" fill="#061a21" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.12"/>
+      <g stroke="#7fe3f0" stroke-width="2" fill="none" opacity="0.85">
+        <path d="M30 230 C90 200 120 120 180 150 S260 220 320 120 S400 70 460 110 S540 60 570 40"/>
+        <path d="M30 250 C100 230 140 180 200 200 S280 260 340 180 S420 140 480 170 S550 120 570 100" opacity="0.55"/>
+        <path d="M30 270 C110 260 160 230 220 245 S300 290 360 230 S440 200 500 225 S560 190 570 170" opacity="0.35"/>
+      </g>
+      <g transform="translate(0 0)">
+        <rect x="30" y="30" width="560" height="270" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-dasharray="4 6"/>
+      </g>
+      <g font-family="Arial, sans-serif" font-size="14" fill="#bfeaf2">
+        <text x="40" y="290">Train folds</text>
+        <text x="430" y="290">Out-of-sample</text>
+      </g>
+    </g>
+    <g transform="translate(670 92)" font-family="Arial, sans-serif">
+      <g>
+        <rect width="330" height="86" rx="16" fill="#0b2b2f" fill-opacity="0.7" stroke="#7fe3f0" stroke-opacity="0.35"/>
+        <text x="24" y="36" fill="#bfeaf2" font-size="14" letter-spacing="1">DSR</text>
+        <text x="24" y="66" fill="#ffffff" font-size="26" font-weight="700">1.84</text>
+        <rect x="200" y="26" width="104" height="34" rx="17" fill="#1fad88" fill-opacity="0.28"/>
+        <text x="224" y="49" fill="#9df5dd" font-size="14">PASS</text>
+      </g>
+      <g transform="translate(0 104)">
+        <rect width="330" height="86" rx="16" fill="#2a1a10" fill-opacity="0.7" stroke="#f0a36b" stroke-opacity="0.35"/>
+        <text x="24" y="36" fill="#f6d3b4" font-size="14" letter-spacing="1">PBO</text>
+        <text x="24" y="66" fill="#ffffff" font-size="26" font-weight="700">0.08</text>
+        <rect x="200" y="26" width="104" height="34" rx="17" fill="#1fad88" fill-opacity="0.28"/>
+        <text x="224" y="49" fill="#9df5dd" font-size="14">LOW</text>
+      </g>
+      <g transform="translate(0 208)">
+        <rect width="330" height="86" rx="16" fill="#0b2b2f" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.12"/>
+        <text x="24" y="36" fill="#bfeaf2" font-size="14" letter-spacing="1">PATHS</text>
+        <text x="24" y="66" fill="#ffffff" font-size="26" font-weight="700">15 / 15</text>
+      </g>
+    </g>
+  </g>
+  <text x="110" y="590" fill="#ffffff" font-family="Arial, sans-serif" font-size="26" font-weight="700" opacity="0.9">TradeForce</text>
+</svg>

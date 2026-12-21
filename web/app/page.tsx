@@ -88,6 +88,10 @@ export default async function HomePage() {
         <div className="sg-post-grid">
           {latest.map((post) => (
             <article key={post.slug} className="sg-glass sg-card sg-post-card">
+              <Link href={`/blog/${post.slug}`} className="sg-post-card__media" aria-label={post.title}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={post.cover} alt={post.title} loading="lazy" />
+              </Link>
               <span className="sg-badge sg-badge--info">{post.category}</span>
               <h3 className="sg-card__title">
                 <Link href={`/blog/${post.slug}`}>{post.title}</Link>

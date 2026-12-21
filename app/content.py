@@ -31,6 +31,18 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _clean_cover(value: Any) -> str:
+    url = str(value or "").strip()
+    if not url:
+        return ""
+    if len(url) > 500:
+        raise ContentError(422, "آدرس تصویر کاور حداکثر ۵۰۰ کاراکتر است")
+    if url.startswith("/") and not url.startswith("//"):
+        return url
+    if url.startswith("https://") or url.startswith("http://"):
+        return url
+    raise ContentError(422, "آدرس تصویر کاور باید با https:// یا / شروع شود")
+
 def _parse_rows(kind: str, content: str | None, rows: list[Any] | None) -> list[Any]:
     if rows is not None:
         if not isinstance(rows, list):
@@ -133,6 +145,9 @@ class ContentStore:
                 )
                 """
             )
+            post_columns = {row["name"] for row in con.execute("PRAGMA table_info(feed_posts)").fetchall()}
+            if "cover_url" not in post_columns:
+                con.execute("ALTER TABLE feed_posts ADD COLUMN cover_url TEXT NOT NULL DEFAULT ''")
             source_columns = {row["name"] for row in con.execute("PRAGMA table_info(sources)").fetchall()}
             for name, ddl in (
                 ("status", "TEXT NOT NULL DEFAULT 'linked'"),
@@ -402,6 +417,7 @@ class ContentStore:
                 raise ContentError(422, "اسلاگ فقط حروف کوچک انگلیسی، عدد و خط تیره (۳ تا ۸۰ کاراکتر)")
         else:
             slug = None
+        cover_url = _clean_cover(payload.get("cover_url")) if kind == "blog" else ""
         now = _now_iso()
         post = {
             "id": f"post-{secrets.token_hex(5)}",
@@ -411,6 +427,7 @@ class ContentStore:
             "slug": slug,
             "category": (payload.get("category") or "تحلیل").strip()[:60] or "تحلیل",
             "body": body[:20000],
+            "cover_url": cover_url,
             "published": 1 if payload.get("published", True) else 0,
             "created_at": now,
             "updated_at": now,
@@ -419,8 +436,8 @@ class ContentStore:
             with self._connect() as con:
                 con.execute(
                     """
-                    INSERT INTO feed_posts (id, owner_id, kind, title, slug, category, body, published, created_at, updated_at)
-                    VALUES (:id, :owner_id, :kind, :title, :slug, :category, :body, :published, :created_at, :updated_at)
+                    INSERT INTO feed_posts (id, owner_id, kind, title, slug, category, body, cover_url, published, created_at, updated_at)
+                    VALUES (:id, :owner_id, :kind, :title, :slug, :category, :body, :cover_url, :published, :created_at, :updated_at)
                     """,
                     post,
                 )
@@ -463,6 +480,8 @@ class ContentStore:
             for key in ("title", "category", "body"):
                 if key in payload and payload[key] is not None:
                     updates[key] = str(payload[key]).strip()
+            if "cover_url" in payload and payload["cover_url"] is not None:
+                updates["cover_url"] = _clean_cover(payload["cover_url"])
             if "published" in payload and payload["published"] is not None:
                 updates["published"] = 1 if payload["published"] else 0
             assignments = ", ".join(f"{key} = :{key}" for key in updates)

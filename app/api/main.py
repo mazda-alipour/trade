@@ -121,12 +121,14 @@ class PostCreate(BaseModel):
     slug: str | None = Field(default=None, max_length=80)
     category: str = Field(default="تحلیل", max_length=60)
     body: str = Field(min_length=1, max_length=20000)
+    cover_url: str | None = Field(default=None, max_length=500)
     published: bool = True
 
 class PostUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=180)
     category: str | None = Field(default=None, max_length=60)
     body: str | None = Field(default=None, max_length=20000)
+    cover_url: str | None = Field(default=None, max_length=500)
     published: bool | None = None
 
 class SourceCreate(BaseModel):

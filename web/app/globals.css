@@ -1166,6 +1166,9 @@ body {
 }
 
 @media (max-width: 900px) {
+  .sg-post-card__media {
+    margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-3);
+  }
   .sg-public {
     padding: var(--space-4);
     gap: var(--space-4);
@@ -1451,20 +1454,25 @@ body {
   box-shadow: var(--shadow-md);
 }
 
-.sg-post-card__cover {
-  height: 96px;
-  margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) var(--space-2);
-  background:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.28), transparent 45%),
-    var(--brand-gradient);
-  position: relative;
+.sg-post-card__media {
+  display: block;
+  margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) var(--space-3);
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-2);
 }
 
-.sg-post-card__cover::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(120deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%);
+.sg-post-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform var(--dur) var(--ease);
+}
+
+.sg-post-card:hover .sg-post-card__media img {
+  transform: scale(1.04);
 }
 
 .sg-post-card__meta {
@@ -1485,22 +1493,32 @@ body {
 }
 
 .sg-post-featured__cover {
-  min-height: 240px;
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.30), transparent 45%),
-    linear-gradient(135deg, #0e7d63 0%, #3f5a3a 55%, #8a5632 100%);
-  position: relative;
+  min-height: 260px;
+  display: block;
+  overflow: hidden;
+  background: var(--surface-2);
 }
 
-.sg-post-featured__cover::after {
-  content: "TradeForce";
-  position: absolute;
-  inset-inline-start: var(--space-5);
-  bottom: var(--space-4);
-  font-size: var(--text-xl);
-  font-weight: 800;
-  color: rgba(255, 255, 255, 0.85);
-  letter-spacing: 0.02em;
+.sg-post-featured__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform var(--dur) var(--ease);
+}
+
+.sg-post-featured:hover .sg-post-featured__cover img {
+  transform: scale(1.03);
+}
+
+.sg-article-cover {
+  width: 100%;
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+  display: block;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
 .sg-post-featured__body {

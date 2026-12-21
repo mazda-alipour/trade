@@ -8,8 +8,22 @@ export type PublicPost = {
   body: string;
   created_at: string;
   author_name?: string;
+  cover_url?: string;
   comments?: number;
 };
+
+const COVER_POOL = [
+  "/blog/evidence-based-signals.svg",
+  "/blog/overfitting-validation.svg",
+  "/blog/risk-shield.svg",
+  "/blog/crawler-data.svg",
+];
+
+export function fallbackCover(slug: string): string {
+  let hash = 0;
+  for (let i = 0; i < slug.length; i += 1) hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
+  return COVER_POOL[hash % COVER_POOL.length];
+}
 
 function apiBase(): string {
   return process.env.API_INTERNAL_URL || "http://localhost:8000";
@@ -33,6 +47,7 @@ function toPost(raw: PublicPost): Post {
     dateLabel: faDate.format(new Date(raw.created_at)),
     readingMinutes: Math.max(1, Math.round(words / 200)),
     category: raw.category || "تحلیل",
+    cover: raw.cover_url || fallbackCover(raw.slug),
     comments: raw.comments ?? 0,
     lead,
     sections: paragraphs.length > 1

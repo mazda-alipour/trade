@@ -10,12 +10,14 @@ export type Post = {
   category: string;
   lead: string;
   sections: PostSection[];
+  cover: string;
   comments?: number;
 };
 
 export const POSTS: Post[] = [
   {
     slug: "evidence-based-market-signals",
+    cover: "/blog/evidence-based-signals.svg",
     title: "سیگنال مبتنی بر شواهد یعنی چه؟",
     description:
       "هر سیگنال TradeForce باید شواهد قابل بررسی، سطح اطمینان و شرط ابطال مشخص داشته باشد؛ بدون این سه، خروجی فقط یک نظر است.",
@@ -44,6 +46,7 @@ export const POSTS: Post[] = [
   },
   {
     slug: "overfitting-cpcv-dsr-pbo",
+    cover: "/blog/overfitting-validation.svg",
     title: "تله بیش‌برازش: CPCV، DSR و PBO",
     description:
       "چرا بک‌تست ساده گمراه‌کننده است و چگونه اعتبارسنجی متقابل ترکیبی، نسبت شارپ دیفلیت و احتمال بیش‌برازش از استراتژی‌های توهمی محافظت می‌کنند.",
@@ -72,6 +75,7 @@ export const POSTS: Post[] = [
   },
   {
     slug: "monthly-loss-cap-kill-switch",
+    cover: "/blog/risk-shield.svg",
     title: "سقف ضرر ماهانه ۵٪ و kill-switch",
     description:
       "قانون سخت کنترل ریسک در TradeForce: توقف خودکار در سقف ضرر ماهانه ۵٪، بدون امکان دور زدن با پرامپت یا تصمیم لحظه‌ای.",
@@ -100,6 +104,7 @@ export const POSTS: Post[] = [
   },
   {
     slug: "passive-active-crawler",
+    cover: "/blog/crawler-data.svg",
     title: "کرالر پسیو و اکتیو برای داده بازار",
     description:
       "معماری دوحالته کرالر TradeForce: پسیو برای شبکه‌های اجتماعی و داده تحلیلی، اکتیو برای استریم قیمت لحظه‌ای و پگ‌های قابل تعریف.",
