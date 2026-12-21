@@ -1,0 +1,22 @@
+# Stage 2 — Phase 1: Analytics, validation, claims, agents, risk, API
+
+- **تاریخ:** 2026-12-21
+- **وضعیت:** PASS
+- **کار انجام‌شده:**
+  - `app/analytics/indicators.py`: SMA، EMA، RSI، ATR، returns، rolling vol، max drawdown.
+  - `app/analytics/backtest.py`: بک‌تست event-driven long/flat با کارمزد/لغزش/اسپرد، اجرای next-open، خروجی trades/Sharpe/drawdown.
+  - `app/analytics/validation.py`: walk-forward، purged k-fold، CPCV، Deflated Sharpe، PBO (CSCV)، `TrialRegistry` (JSONL append-only).
+  - `app/analytics/regime.py`: تشخیص رژیم trend_up/trend_down/range/high_vol.
+  - `app/claims/`: scoring (Brier، calibration buckets، Elo، Wilson lower bound)، anti-gaming (vagueness/copy/edited/pump)، resolver، SQLite store.
+  - `app/agents/`: `TechnicalAgent`، `SentimentAgent` (lexicon فارسی/انگلیسی)، `Critic`، `Orchestrator` → SignalCard با evidence/invalidation/agent_versions.
+  - `app/risk/engine.py`: سقف ضرر ماهانه سخت (پیش‌فرض ۵٪ سرمایه تخصیص‌یافته)، سقف per-trade، kill-switch، persistence.
+  - `app/execution/paper.py`: PaperBroker با هزینه، risk gate و immutable log.
+  - `app/core/log.py`: لاگ hash-chained با `verify()`.
+  - `app/llm/gateway.py`: provider abstraction؛ پیش‌فرض `manual`؛ adapter سازگار OpenAI.
+  - `app/api/main.py`: FastAPI با auth توکنی اختیاری، endpoints داده/signals/claims/analysts/backtests/dq/paper/risk/kill-switch/journal/log verify.
+  - `app/jobs/scheduler.py`: APScheduler jobs (agent_cycle، dq_cycle، heartbeat).
+- **تست/QA:**
+  - `python3 -m pytest -q` → **24 passed**.
+  - بررسی import و ساخت scheduler → ۳ job ثبت شد.
+- **خروجی:** commit و push روی `main`.
+- **باقی‌مانده:** Stage 3 (Frontend soft-glass + ops/Docker) و Stage 4 (Integration QA نهایی).
