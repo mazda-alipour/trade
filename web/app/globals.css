@@ -97,7 +97,7 @@ body {
   gap: var(--space-1);
 }
 
-.sg-nav button {
+.sg-nav a {
   display: flex;
   width: 100%;
   border: 0;
@@ -116,12 +116,12 @@ body {
   transition: background var(--dur-fast), color var(--dur-fast);
 }
 
-.sg-nav button:hover {
+.sg-nav a:hover {
   background: var(--brand-gradient-soft);
   color: var(--text);
 }
 
-.sg-nav button[aria-selected="true"] {
+.sg-nav a[aria-current="page"] {
   color: var(--text);
   font-weight: 600;
   background: var(--glass-bg-strong);
@@ -137,7 +137,7 @@ body {
   box-shadow: none;
 }
 
-.sg-nav button[aria-selected="true"] .sg-tile {
+.sg-nav a[aria-current="page"] .sg-tile {
   background: var(--tile-bg);
   color: var(--text-on-brand);
   box-shadow: var(--tile-shadow);
@@ -611,7 +611,7 @@ body {
   .sg-nav.is-open {
     display: grid;
   }
-  .sg-nav button {
+  .sg-nav a {
     padding: 8px 10px;
   }
   .sg-nav .sg-tile {
@@ -818,7 +818,7 @@ body {
   border-color: rgba(255, 255, 255, 0.18);
 }
 
-:root[data-theme="dark"] .sg-nav button[aria-selected="true"] {
+:root[data-theme="dark"] .sg-nav a[aria-current="page"] {
   background: linear-gradient(135deg, rgba(31, 173, 136, 0.20), rgba(138, 86, 50, 0.18));
   border: 1px solid rgba(224, 190, 150, 0.18);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 22px -12px rgba(120, 74, 42, 0.55);
