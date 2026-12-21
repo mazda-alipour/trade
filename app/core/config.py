@@ -47,6 +47,15 @@ class Settings:
     auth_otp_resend_seconds: int = field(default_factory=lambda: int(os.getenv("AUTH_OTP_RESEND_SECONDS", "90")))
     auth_otp_max_attempts: int = field(default_factory=lambda: int(os.getenv("AUTH_OTP_MAX_ATTEMPTS", "5")))
     auth_session_days: int = field(default_factory=lambda: int(os.getenv("AUTH_SESSION_DAYS", "30")))
+    zarinpal_merchant_id: str = field(default_factory=lambda: os.getenv("TRADEFORCE_ZARINPAL_MERCHANT_ID", ""))
+    zarinpal_sandbox: bool = field(
+        default_factory=lambda: _env_bool(
+            "TRADEFORCE_ZARINPAL_SANDBOX",
+            "0" if os.getenv("TRADEFORCE_ZARINPAL_MERCHANT_ID", "").strip() else "1",
+        )
+    )
+    x_client_id: str = field(default_factory=lambda: os.getenv("TRADEFORCE_X_CLIENT_ID", ""))
+    x_client_secret: str = field(default_factory=lambda: os.getenv("TRADEFORCE_X_CLIENT_SECRET", ""))
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "manual"))
     llm_base_url: str = field(default_factory=lambda: os.getenv("LLM_BASE_URL", ""))
     llm_api_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""))

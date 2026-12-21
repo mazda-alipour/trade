@@ -1394,7 +1394,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
 
         {allowed("plans") && activeTab === "plans" && config?.user && (
           <div id="panel-plans" role="region" aria-labelledby="tab-plans" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
-            <PlansPanel user={config.user} />
+            <PlansPanel user={config.user} paymentSandbox={Boolean(config.payment_sandbox)} />
           </div>
         )}
 
@@ -1406,7 +1406,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
 
         {allowed("sources") && activeTab === "sources" && config?.user && (
           <div id="panel-sources" role="region" aria-labelledby="tab-sources" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
-            <SourcesPanel user={config.user} />
+            <SourcesPanel user={config.user} xOAuth={Boolean(config.x_oauth)} />
           </div>
         )}
 

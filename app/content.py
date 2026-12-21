@@ -15,7 +15,7 @@ from typing import Any
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,79}$")
 PLAN_KINDS = ("investment", "training", "signal", "other")
 POST_KINDS = ("tweet", "blog")
-SOURCE_PROVIDERS = ("telegram", "x", "instagram", "youtube", "website", "other")
+SOURCE_PROVIDERS = ("telegram", "x", "instagram", "youtube", "linkedin", "website", "other")
 DATASET_KINDS = ("manual", "file", "link")
 MAX_ROWS = 5000
 
@@ -133,6 +133,41 @@ class ContentStore:
                 )
                 """
             )
+            source_columns = {row["name"] for row in con.execute("PRAGMA table_info(sources)").fetchall()}
+            for name, ddl in (
+                ("status", "TEXT NOT NULL DEFAULT 'linked'"),
+                ("external_id", "TEXT"),
+                ("connected_at", "TEXT"),
+                ("credentials_json", "TEXT NOT NULL DEFAULT '{}'"),
+                ("auto_publish", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if name not in source_columns:
+                    con.execute(f"ALTER TABLE sources ADD COLUMN {name} {ddl}")
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS source_oauth_states (
+                    state TEXT PRIMARY KEY,
+                    source_id TEXT NOT NULL,
+                    owner_id INTEGER NOT NULL,
+                    verifier TEXT NOT NULL,
+                    redirect_uri TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS post_deliveries (
+                    id TEXT PRIMARY KEY,
+                    post_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    error TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(self.path, timeout=15)
@@ -238,6 +273,11 @@ class ContentStore:
         data = dict(row)
         data["published"] = bool(data["published"])
         return data
+
+    def get_plan(self, plan_id: str) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute("SELECT * FROM plans WHERE id = ?", (plan_id,)).fetchone()
+        return self._plan_dict(row) if row else None
 
     def create_plan(self, owner_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         title = (payload.get("title") or "").strip()
@@ -427,6 +467,15 @@ class ContentStore:
 
     # ---------- sources ----------
 
+    def _source_dict(self, row: sqlite3.Row) -> dict[str, Any]:
+        data = dict(row)
+        credentials = json.loads(data.pop("credentials_json", "{}") or "{}")
+        connected = data.get("status") == "connected" and bool(credentials)
+        data["connected"] = connected
+        data["status"] = "connected" if connected else "linked"
+        data["auto_publish"] = bool(data.get("auto_publish"))
+        return data
+
     def create_source(self, owner_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         title = (payload.get("title") or "").strip()
         if not title:
@@ -442,22 +491,91 @@ class ContentStore:
             "handle": (payload.get("handle") or "").strip()[:120],
             "url": (payload.get("url") or "").strip()[:500],
             "description": (payload.get("description") or "").strip()[:500],
+            "auto_publish": 1 if payload.get("auto_publish") else 0,
             "created_at": _now_iso(),
         }
         with self._connect() as con:
             con.execute(
                 """
-                INSERT INTO sources (id, owner_id, provider, title, handle, url, description, created_at)
-                VALUES (:id, :owner_id, :provider, :title, :handle, :url, :description, :created_at)
+                INSERT INTO sources (id, owner_id, provider, title, handle, url, description, auto_publish, created_at)
+                VALUES (:id, :owner_id, :provider, :title, :handle, :url, :description, :auto_publish, :created_at)
                 """,
                 source,
             )
-        return source
+            row = con.execute("SELECT * FROM sources WHERE id = ?", (source["id"],)).fetchone()
+        return self._source_dict(row)
 
     def list_sources(self) -> list[dict[str, Any]]:
         with self._connect() as con:
             rows = con.execute("SELECT * FROM sources ORDER BY created_at DESC").fetchall()
-        return [dict(row) for row in rows]
+        return [self._source_dict(row) for row in rows]
+
+    def get_source(self, source_id: str) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+        return self._source_dict(row) if row else None
+
+    def get_source_credentials(self, source_id: str) -> dict[str, Any]:
+        with self._connect() as con:
+            row = con.execute("SELECT credentials_json FROM sources WHERE id = ?", (source_id,)).fetchone()
+        return json.loads(row["credentials_json"] or "{}") if row else {}
+
+    def set_source_connection(
+        self,
+        source_id: str,
+        credentials: dict[str, Any],
+        external_id: str | None,
+        handle: str | None = None,
+        title: str | None = None,
+        auto_publish: bool | None = None,
+    ) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+            if not row:
+                return None
+            con.execute(
+                """
+                UPDATE sources
+                SET status = 'connected', credentials_json = ?, external_id = ?, connected_at = ?,
+                    handle = COALESCE(?, handle), title = COALESCE(?, title),
+                    auto_publish = COALESCE(?, auto_publish)
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(credentials, ensure_ascii=False),
+                    external_id,
+                    _now_iso(),
+                    handle,
+                    title,
+                    1 if auto_publish else 0 if auto_publish is not None else None,
+                    source_id,
+                ),
+            )
+            row = con.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+        return self._source_dict(row)
+
+    def disconnect_source(self, source_id: str) -> dict[str, Any] | None:
+        with self._connect() as con:
+            con.execute(
+                "UPDATE sources SET status = 'linked', credentials_json = '{}', external_id = NULL, connected_at = NULL WHERE id = ?",
+                (source_id,),
+            )
+            row = con.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+        return self._source_dict(row) if row else None
+
+    def set_source_auto_publish(self, source_id: str, auto_publish: bool) -> dict[str, Any] | None:
+        with self._connect() as con:
+            con.execute("UPDATE sources SET auto_publish = ? WHERE id = ?", (1 if auto_publish else 0, source_id))
+            row = con.execute("SELECT * FROM sources WHERE id = ?", (source_id,)).fetchone()
+        return self._source_dict(row) if row else None
+
+    def list_publish_targets(self, owner_id: int) -> list[dict[str, Any]]:
+        with self._connect() as con:
+            rows = con.execute(
+                "SELECT * FROM sources WHERE owner_id = ? AND status = 'connected' AND auto_publish = 1",
+                (owner_id,),
+            ).fetchall()
+        return [self._source_dict(row) for row in rows]
 
     def delete_source(self, source_id: str, owner_id: int | None = None) -> bool:
         with self._connect() as con:
@@ -465,4 +583,51 @@ class ContentStore:
                 cur = con.execute("DELETE FROM sources WHERE id = ?", (source_id,))
             else:
                 cur = con.execute("DELETE FROM sources WHERE id = ? AND owner_id = ?", (source_id, owner_id))
+            con.execute("DELETE FROM source_oauth_states WHERE source_id = ?", (source_id,))
         return cur.rowcount > 0
+
+    # ---------- OAuth states for social connections ----------
+
+    def create_oauth_state(self, source_id: str, owner_id: int, verifier: str, redirect_uri: str) -> str:
+        state = secrets.token_urlsafe(24)
+        with self._connect() as con:
+            con.execute(
+                "INSERT INTO source_oauth_states (state, source_id, owner_id, verifier, redirect_uri, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (state, source_id, owner_id, verifier, redirect_uri, _now_iso()),
+            )
+        return state
+
+    def consume_oauth_state(self, state: str) -> dict[str, Any] | None:
+        with self._connect() as con:
+            row = con.execute("SELECT * FROM source_oauth_states WHERE state = ?", (state,)).fetchone()
+            if not row:
+                return None
+            con.execute("DELETE FROM source_oauth_states WHERE state = ?", (state,))
+        return dict(row)
+
+    # ---------- post deliveries ----------
+
+    def add_delivery(self, post_id: str, source_id: str, provider: str, status: str, error: str | None = None) -> dict[str, Any]:
+        delivery = {
+            "id": f"dlv-{secrets.token_hex(5)}",
+            "post_id": post_id,
+            "source_id": source_id,
+            "provider": provider,
+            "status": status,
+            "error": error,
+            "created_at": _now_iso(),
+        }
+        with self._connect() as con:
+            con.execute(
+                """
+                INSERT INTO post_deliveries (id, post_id, source_id, provider, status, error, created_at)
+                VALUES (:id, :post_id, :source_id, :provider, :status, :error, :created_at)
+                """,
+                delivery,
+            )
+        return delivery
+
+    def list_deliveries(self, post_id: str) -> list[dict[str, Any]]:
+        with self._connect() as con:
+            rows = con.execute("SELECT * FROM post_deliveries WHERE post_id = ? ORDER BY created_at", (post_id,)).fetchall()
+        return [dict(row) for row in rows]

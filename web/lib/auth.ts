@@ -18,6 +18,8 @@ export type AuthConfig = {
   all_sections: string[];
   sections: string[];
   user: AuthUser | null;
+  payment_sandbox?: boolean;
+  x_oauth?: boolean;
 };
 
 export const ROLE_LABELS: Record<string, string> = {

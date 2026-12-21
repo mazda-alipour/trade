@@ -274,6 +274,9 @@ export const api = {
   updatePlan: (id: string, payload: Partial<PlanPayload>) =>
     request<PlanItem>(`/plans/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
   deletePlan: (id: string) => request<{ deleted: boolean }>(`/plans/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  checkoutPlan: (id: string) =>
+    request<CheckoutResponse>(`/plans/${encodeURIComponent(id)}/checkout`, { method: "POST" }),
+  orders: () => request<OrderItem[]>("/payments/orders"),
   posts: () => request<FeedPost[]>("/content/posts"),
   createPost: (payload: PostPayload) =>
     request<FeedPost>("/content/posts", { method: "POST", body: JSON.stringify(payload) }),
@@ -284,6 +287,14 @@ export const api = {
   createSource: (payload: SourcePayload) =>
     request<AnalysisSource>("/sources", { method: "POST", body: JSON.stringify(payload) }),
   deleteSource: (id: string) => request<{ deleted: boolean }>(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  updateSource: (id: string, payload: { auto_publish: boolean }) =>
+    request<AnalysisSource>(`/sources/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  connectSource: (id: string, payload: SourceConnectPayload) =>
+    request<AnalysisSource>(`/sources/${encodeURIComponent(id)}/connect`, { method: "POST", body: JSON.stringify(payload) }),
+  startXConnect: (id: string) =>
+    request<{ authorize_url: string }>(`/sources/${encodeURIComponent(id)}/connect/x/start`, { method: "POST" }),
+  disconnectSource: (id: string) =>
+    request<AnalysisSource>(`/sources/${encodeURIComponent(id)}/disconnect`, { method: "POST" }),
   adminUsers: () => request<AuthUserRow[]>("/admin/users"),
   setUserRole: (id: number, role: string) =>
     request<AuthUserRow>(`/admin/users/${id}/role`, { method: "PATCH", body: JSON.stringify({ role }) }),
@@ -328,6 +339,33 @@ export type PlanItem = {
   published: boolean;
   created_at: string;
   updated_at: string;
+  purchased?: boolean;
+  locked?: boolean;
+  owned?: boolean;
+};
+
+export type OrderItem = {
+  id: string;
+  plan_id: string;
+  buyer_id: number;
+  amount_toman: number;
+  amount_rial: number;
+  authority: string | null;
+  status: "pending" | "paid" | "failed" | "canceled";
+  ref_id: string | null;
+  card_pan: string | null;
+  payment_url: string | null;
+  sandbox: boolean;
+  error: string | null;
+  created_at: string;
+  paid_at: string | null;
+};
+
+export type CheckoutResponse = {
+  already_purchased: boolean;
+  payment_url: string | null;
+  order: OrderItem;
+  free: boolean;
 };
 
 export type PlanPayload = {
@@ -354,6 +392,18 @@ export type FeedPost = {
   updated_at: string;
   author_name?: string;
   author_role?: string;
+  deliveries?: PostDelivery[];
+};
+
+export type PostDelivery = {
+  id: string;
+  post_id: string;
+  source_id: string;
+  provider: string;
+  status: "sent" | "failed";
+  error: string | null;
+  created_at: string;
+  external_post_id?: string | null;
 };
 
 export type PostPayload = {
@@ -375,6 +425,11 @@ export type AnalysisSource = {
   description: string;
   created_at: string;
   author_name?: string;
+  connected: boolean;
+  status: "connected" | "linked";
+  external_id?: string | null;
+  connected_at?: string | null;
+  auto_publish: boolean;
 };
 
 export type SourcePayload = {
@@ -383,6 +438,14 @@ export type SourcePayload = {
   handle: string;
   url: string;
   description: string;
+  auto_publish?: boolean;
+};
+
+export type SourceConnectPayload = {
+  bot_token?: string;
+  chat_id?: string;
+  access_token?: string;
+  auto_publish?: boolean;
 };
 
 export type AuthUserRow = {

@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import secrets
 from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.auth import SECTIONS, AuthError, AuthService
 from app.content import ContentError, ContentStore
 from app.core.log import ImmutableLog
+from app.payments import PaymentError, PaymentStore, ZarinpalGateway
+from app.social import SocialError, SocialService
 from app.crawler.analysis import AnalysisTaskManager
 from app.crawler.client import build_crawler_client
 from app.crawler.schemas import (
@@ -123,11 +127,21 @@ class PostUpdate(BaseModel):
     published: bool | None = None
 
 class SourceCreate(BaseModel):
-    provider: str = Field(default="other", pattern="^(telegram|x|instagram|youtube|website|other)$")
+    provider: str = Field(default="other", pattern="^(telegram|x|instagram|youtube|linkedin|website|other)$")
     title: str = Field(min_length=1, max_length=120)
     handle: str = Field(default="", max_length=120)
     url: str = Field(default="", max_length=500)
     description: str = Field(default="", max_length=500)
+    auto_publish: bool = False
+
+class SourceConnect(BaseModel):
+    bot_token: str | None = Field(default=None, max_length=200)
+    chat_id: str | None = Field(default=None, max_length=120)
+    access_token: str | None = Field(default=None, max_length=4000)
+    auto_publish: bool | None = None
+
+class SourceUpdate(BaseModel):
+    auto_publish: bool | None = None
 
 class RoleUpdate(BaseModel):
     role: str = Field(pattern="^(consumer|analyst|admin)$")
@@ -155,6 +169,9 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     analysis = AnalysisTaskManager(crawler_store, log, auto_start=workers, seed_demo=True)
     auth_service = AuthService(settings.data_dir / "auth.sqlite", settings)
     content = ContentStore(settings.data_dir / "content.sqlite")
+    payments = PaymentStore(settings.data_dir / "payments.sqlite")
+    gateway = ZarinpalGateway(settings.zarinpal_merchant_id, settings.zarinpal_sandbox)
+    social = SocialService(settings.x_client_id, settings.x_client_secret)
     if workers:
         analysis.ensure_worker()
     app = FastAPI(title="TradeForce API", version="0.2.0")
@@ -163,6 +180,9 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     app.state.crawler_store = crawler_store
     app.state.auth = auth_service
     app.state.content = content
+    app.state.payments = payments
+    app.state.gateway = gateway
+    app.state.social = social
 
     def bearer(authorization: str | None) -> str:
         if not authorization or not authorization.startswith("Bearer "):
@@ -230,6 +250,18 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
         except ContentError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
+    def _payment_call(fn: Any) -> Any:
+        try:
+            return fn()
+        except PaymentError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    def _social_call(fn: Any) -> Any:
+        try:
+            return fn()
+        except SocialError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
     def _auth_call(fn: Any) -> dict[str, Any]:
         try:
             return fn()
@@ -267,6 +299,8 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
         user, is_static = resolve_user(authorization)
         data["user"] = user
         data["sections"] = (list(SECTIONS) if is_static else auth_service.effective_sections(user)) if user else []
+        data["payment_sandbox"] = gateway.sandbox
+        data["x_oauth"] = bool(social.x_client_id)
         return data
 
     @app.get("/auth/me")
@@ -626,13 +660,29 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
             raise HTTPException(status_code=404, detail="dataset not found")
         return {"deleted": True}
 
-    # ---------- plans (for sale) ----------
+    # ---------- plans (for sale) + payments ----------
+
+    def decorate_plan(plan: dict[str, Any], user: dict[str, Any], purchased: set[str]) -> dict[str, Any]:
+        owned = plan["owner_id"] == user["id"]
+        unlocked = owned or user.get("role") == "admin" or plan["price"] <= 0 or plan["id"] in purchased
+        plan["owned"] = owned
+        plan["purchased"] = plan["id"] in purchased
+        plan["locked"] = not unlocked
+        if not unlocked:
+            plan["description"] = ""
+            plan["contact_url"] = ""
+        return plan
 
     @app.get("/plans")
     def list_plans(user: dict[str, Any] = Depends(require_section("plans"))) -> list[dict[str, Any]]:
         if user.get("role") == "admin":
-            return content.list_plans()
-        return content.list_plans(owner_id=user["id"], include_unpublished=user.get("role") == "analyst")
+            plans = content.list_plans()
+        elif user.get("role") == "analyst":
+            plans = content.list_plans(owner_id=user["id"], include_unpublished=True)
+        else:
+            plans = content.list_plans(owner_id=user["id"])
+        purchased = payments.paid_plan_ids(user["id"]) if user.get("id") else set()
+        return [decorate_plan(plan, user, purchased) for plan in plans]
 
     @app.post("/plans")
     def create_plan(request: PlanCreate, user: dict[str, Any] = Depends(require_manager("plans"))) -> dict[str, Any]:
@@ -653,6 +703,85 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
             raise HTTPException(status_code=404, detail="plan not found")
         return {"deleted": True}
 
+    @app.post("/plans/{plan_id}/checkout")
+    def checkout_plan(plan_id: str, user: dict[str, Any] = Depends(require_section("plans"))) -> dict[str, Any]:
+        plan = content.get_plan(plan_id)
+        if not plan or not plan["published"]:
+            raise HTTPException(status_code=404, detail="plan not found")
+        if plan["owner_id"] == user["id"]:
+            raise HTTPException(status_code=400, detail="پلن خودتان قابل خرید نیست")
+        existing = payments.get_paid_for_plan(user["id"], plan_id)
+        if existing:
+            return {"already_purchased": True, "payment_url": None, "order": existing, "free": existing["amount_toman"] <= 0}
+        if plan["price"] <= 0:
+            order = payments.create_order(plan_id, user["id"], 0, status="paid", ref_id="free", paid_at=datetime.now(timezone.utc).isoformat())
+            log.append("plan_purchased", {"plan_id": plan_id, "buyer_id": user["id"], "order_id": order["id"], "amount_toman": 0, "free": True})
+            return {"already_purchased": False, "payment_url": None, "order": order, "free": True}
+        order = payments.create_order(plan_id, user["id"], plan["price"])
+        callback_url = f"{settings.public_app_url}/api/payments/callback"
+        try:
+            result = gateway.request_payment(
+                order["amount_rial"],
+                callback_url,
+                f"خرید پلن «{plan['title']}» در TradeForce",
+                mobile=user.get("phone"),
+                email=user.get("email"),
+            )
+        except PaymentError as exc:
+            payments.mark_failed(order["id"], exc.detail)
+            log.append("plan_checkout_failed", {"order_id": order["id"], "plan_id": plan_id, "buyer_id": user["id"], "error": exc.detail})
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        order = payments.attach_payment(order["id"], result["authority"], result["payment_url"], result["sandbox"])
+        log.append(
+            "plan_checkout_started",
+            {"order_id": order["id"], "plan_id": plan_id, "buyer_id": user["id"], "amount_rial": order["amount_rial"], "sandbox": result["sandbox"]},
+        )
+        return {"already_purchased": False, "payment_url": order["payment_url"], "order": order, "free": False}
+
+    @app.get("/payments/callback")
+    def payment_callback(
+        authority: str = Query(..., alias="Authority"),
+        status: str = Query(default="", alias="Status"),
+    ) -> RedirectResponse:
+        order = payments.get_by_authority(authority)
+        if not order:
+            return RedirectResponse(f"{settings.public_app_url}/plans?payment=failed", status_code=302)
+        target = f"{settings.public_app_url}/plans?plan={order['plan_id']}"
+        if order["status"] == "paid":
+            return RedirectResponse(f"{target}&payment=success&order={order['id']}", status_code=302)
+        if status.upper() != "OK":
+            payments.mark_failed(order["id"], "پرداخت توسط کاربر لغو شد", status="canceled")
+            log.append("payment_canceled", {"order_id": order["id"], "plan_id": order["plan_id"]})
+            return RedirectResponse(f"{target}&payment=failed&order={order['id']}", status_code=302)
+        try:
+            result = gateway.verify_payment(order["amount_rial"], authority)
+        except PaymentError as exc:
+            payments.mark_failed(order["id"], exc.detail)
+            log.append("payment_verify_error", {"order_id": order["id"], "error": exc.detail})
+            return RedirectResponse(f"{target}&payment=failed&order={order['id']}", status_code=302)
+        if not result["ok"]:
+            payments.mark_failed(order["id"], result.get("message") or "تأیید پرداخت ناموفق بود")
+            log.append("payment_verify_failed", {"order_id": order["id"], "code": result["code"]})
+            return RedirectResponse(f"{target}&payment=failed&order={order['id']}", status_code=302)
+        payments.mark_paid(order["id"], result["ref_id"], result["card_pan"])
+        log.append(
+            "payment_verified",
+            {
+                "order_id": order["id"],
+                "plan_id": order["plan_id"],
+                "buyer_id": order["buyer_id"],
+                "amount_rial": order["amount_rial"],
+                "ref_id": result["ref_id"],
+            },
+        )
+        return RedirectResponse(f"{target}&payment=success&order={order['id']}", status_code=302)
+
+    @app.get("/payments/orders")
+    def payment_orders(user: dict[str, Any] = Depends(require_section("plans"))) -> list[dict[str, Any]]:
+        if user.get("role") == "admin":
+            return payments.list_orders()
+        return payments.list_orders(buyer_id=user["id"])
+
     # ---------- in-app feed + blog authoring ----------
 
     @app.get("/content/posts")
@@ -665,11 +794,26 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
             author = owners.get(post["owner_id"])
             post["author_name"] = (author or {}).get("name") or (author or {}).get("email") or "تحلیلگر"
             post["author_role"] = (author or {}).get("role", "analyst")
+            post["deliveries"] = content.list_deliveries(post["id"])
         return posts
 
     @app.post("/content/posts")
     def create_post(request: PostCreate, user: dict[str, Any] = Depends(require_manager("feed"))) -> dict[str, Any]:
-        return _content_call(lambda: content.create_post(user["id"], request.model_dump()))
+        post = _content_call(lambda: content.create_post(user["id"], request.model_dump()))
+        deliveries: list[dict[str, Any]] = []
+        if post["published"]:
+            text = post["body"] if post["kind"] == "tweet" else f"{post['title']}\n\n{post['body']}"
+            for source in content.list_publish_targets(user["id"]):
+                credentials = content.get_source_credentials(source["id"])
+                try:
+                    sent = social.publish(source["provider"], credentials, text)
+                    delivery = content.add_delivery(post["id"], source["id"], source["provider"], "sent", None)
+                    delivery["external_post_id"] = sent.get("external_post_id")
+                except SocialError as exc:
+                    delivery = content.add_delivery(post["id"], source["id"], source["provider"], "failed", exc.detail)
+                deliveries.append(delivery)
+        post["deliveries"] = deliveries
+        return post
 
     @app.patch("/content/posts/{post_id}")
     def update_post(post_id: str, request: PostUpdate, user: dict[str, Any] = Depends(require_manager("feed"))) -> dict[str, Any]:
@@ -697,7 +841,13 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
             raise HTTPException(status_code=404, detail="post not found")
         return post
 
-    # ---------- analysis sources ----------
+    # ---------- analysis sources + social connections ----------
+
+    def source_for_manager(source_id: str, user: dict[str, Any]) -> dict[str, Any]:
+        source = content.get_source(source_id)
+        if not source or (user.get("role") != "admin" and source["owner_id"] != user["id"]):
+            raise HTTPException(status_code=404, detail="source not found")
+        return source
 
     @app.get("/sources")
     def list_sources(user: dict[str, Any] = Depends(require_section("sources"))) -> list[dict[str, Any]]:
@@ -711,6 +861,91 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     @app.post("/sources")
     def create_source(request: SourceCreate, user: dict[str, Any] = Depends(require_manager("sources"))) -> dict[str, Any]:
         return _content_call(lambda: content.create_source(user["id"], request.model_dump()))
+
+    @app.patch("/sources/{source_id}")
+    def update_source(source_id: str, request: SourceUpdate, user: dict[str, Any] = Depends(require_manager("sources"))) -> dict[str, Any]:
+        source_for_manager(source_id, user)
+        if request.auto_publish is None:
+            return content.get_source(source_id)
+        updated = content.set_source_auto_publish(source_id, request.auto_publish)
+        if not updated:
+            raise HTTPException(status_code=404, detail="source not found")
+        return updated
+
+    @app.post("/sources/{source_id}/connect")
+    def connect_source(source_id: str, request: SourceConnect, user: dict[str, Any] = Depends(require_manager("sources"))) -> dict[str, Any]:
+        source = source_for_manager(source_id, user)
+        provider = source["provider"]
+        if provider == "telegram":
+            result = _social_call(lambda: social.connect_telegram(request.model_dump()))
+        elif provider in ("x", "instagram", "youtube", "linkedin"):
+            if not request.access_token:
+                detail = "برای ایکس از دکمه اتصال OAuth استفاده کنید یا access_token بدهید" if provider == "x" else "access_token حساب لازم است"
+                raise HTTPException(status_code=422, detail=detail)
+            result = _social_call(lambda: social.connect_token(provider, request.access_token or ""))
+        else:
+            raise HTTPException(status_code=400, detail="این نوع منبع اتصال حساب ندارد و به‌صورت لینک نمایش داده می‌شود")
+        updated = content.set_source_connection(
+            source_id,
+            result["credentials"],
+            result["external_id"],
+            handle=result.get("handle") or None,
+            title=result.get("title") or None,
+            auto_publish=request.auto_publish,
+        )
+        if not updated:
+            raise HTTPException(status_code=404, detail="source not found")
+        log.append("source_connected", {"source_id": source_id, "provider": provider, "by": user["id"]})
+        return updated
+
+    @app.post("/sources/{source_id}/connect/x/start")
+    def connect_x_start(source_id: str, user: dict[str, Any] = Depends(require_manager("sources"))) -> dict[str, Any]:
+        source = source_for_manager(source_id, user)
+        if source["provider"] != "x":
+            raise HTTPException(status_code=400, detail="این منبع حساب ایکس نیست")
+        if not social.x_client_id:
+            raise HTTPException(status_code=503, detail="اتصال ایکس نیازمند تنظیم TRADEFORCE_X_CLIENT_ID و ثبت callback در اپ X است")
+        redirect_uri = f"{settings.public_app_url}/api/sources/oauth/x/callback"
+        verifier = secrets.token_urlsafe(64)[:96]
+        state = content.create_oauth_state(source_id, user["id"], verifier, redirect_uri)
+        return {"authorize_url": social.x_authorize_url(redirect_uri, state, verifier)}
+
+    @app.get("/sources/oauth/x/callback")
+    def connect_x_callback(
+        code: str | None = None,
+        state: str | None = None,
+        error: str | None = None,
+    ) -> RedirectResponse:
+        base = f"{settings.public_app_url}/sources"
+        if error or not code or not state:
+            return RedirectResponse(f"{base}?connect=failed", status_code=302)
+        pending = content.consume_oauth_state(state)
+        if not pending:
+            return RedirectResponse(f"{base}?connect=failed", status_code=302)
+        try:
+            result = social.x_exchange(code, pending["verifier"], pending["redirect_uri"])
+        except SocialError as exc:
+            log.append("source_connect_failed", {"source_id": pending["source_id"], "provider": "x", "error": exc.detail})
+            return RedirectResponse(f"{base}?connect=failed", status_code=302)
+        content.set_source_connection(
+            pending["source_id"],
+            result["credentials"],
+            result["external_id"],
+            handle=result.get("handle") or None,
+            title=result.get("title") or None,
+            auto_publish=True,
+        )
+        log.append("source_connected", {"source_id": pending["source_id"], "provider": "x", "by": pending["owner_id"]})
+        return RedirectResponse(f"{base}?connected=x", status_code=302)
+
+    @app.post("/sources/{source_id}/disconnect")
+    def disconnect_source(source_id: str, user: dict[str, Any] = Depends(require_manager("sources"))) -> dict[str, Any]:
+        source_for_manager(source_id, user)
+        updated = content.disconnect_source(source_id)
+        if not updated:
+            raise HTTPException(status_code=404, detail="source not found")
+        log.append("source_disconnected", {"source_id": source_id, "by": user["id"]})
+        return updated
 
     @app.delete("/sources/{source_id}")
     def delete_source(source_id: str, user: dict[str, Any] = Depends(require_manager("sources"))) -> dict[str, Any]:

@@ -11,17 +11,17 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if (authorization) headers.set("authorization", authorization);
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
-  const init: RequestInit = { method: request.method, headers, cache: "no-store" };
+  const init: RequestInit = { method: request.method, headers, cache: "no-store", redirect: "manual" };
   if (request.method !== "GET" && request.method !== "HEAD") {
     init.body = await request.text();
   }
   try {
     const upstream = await fetch(target, init);
     const body = await upstream.text();
-    return new NextResponse(body, {
-      status: upstream.status,
-      headers: { "content-type": upstream.headers.get("content-type") || "application/json" },
-    });
+    const headers: Record<string, string> = { "content-type": upstream.headers.get("content-type") || "application/json" };
+    const location = upstream.headers.get("location");
+    if (location) headers.location = location;
+    return new NextResponse(body, { status: upstream.status, headers });
   } catch {
     return NextResponse.json({ detail: "API unreachable" }, { status: 502 });
   }

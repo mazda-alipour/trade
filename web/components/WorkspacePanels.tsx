@@ -8,6 +8,7 @@ import {
   type AuthUserRow,
   type DatasetItem,
   type FeedPost,
+  type OrderItem,
   type PermissionMatrix,
   type PlanItem,
   type PlanPayload,
@@ -44,6 +45,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   x: "ایکس (توییتر)",
   instagram: "اینستاگرام",
   youtube: "یوتیوب",
+  linkedin: "لینکدین",
   website: "وب‌سایت",
   other: "سایر",
 };
@@ -75,27 +77,42 @@ const emptyPlan: PlanPayload = {
   published: true,
 };
 
-export function PlansPanel({ user }: { user: AuthUser }) {
+export function PlansPanel({ user, paymentSandbox }: { user: AuthUser; paymentSandbox: boolean }) {
   const manage = isManager(user);
   const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [orders, setOrders] = useState<OrderItem[]>([]);
   const [form, setForm] = useState<PlanPayload>(emptyPlan);
   const [busy, setBusy] = useState(false);
+  const [buying, setBuying] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState<{ kind: "success" | "failed"; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
-      setPlans(await api.plans());
+      const [list, orderList] = await Promise.all([
+        api.plans(),
+        manage ? Promise.resolve<OrderItem[]>([]) : api.orders().catch(() => []),
+      ]);
+      setPlans(list);
+      setOrders(orderList);
       setError("");
     } catch (e) {
       setError(errorText(e));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [manage]);
 
   useEffect(() => {
     void load();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const payment = params.get("payment");
+      if (payment === "success") setNotice({ kind: "success", text: "پرداخت با موفقیت انجام شد و پلن برای شما فعال شد." });
+      else if (payment === "failed") setNotice({ kind: "failed", text: "پرداخت ناموفق یا لغو شد؛ مبلغی از حساب شما کسر نشده است." });
+      if (payment) window.history.replaceState({}, "", window.location.pathname);
+    }
   }, [load]);
 
   async function submit(e: React.FormEvent) {
@@ -132,8 +149,44 @@ export function PlansPanel({ user }: { user: AuthUser }) {
     }
   }
 
+  async function buy(plan: PlanItem) {
+    setBuying(plan.id);
+    setError("");
+    setNotice(null);
+    try {
+      const result = await api.checkoutPlan(plan.id);
+      if (result.payment_url) {
+        window.location.href = result.payment_url;
+        return;
+      }
+      setNotice({
+        kind: "success",
+        text: result.free ? "پلن رایگان برای شما فعال شد." : "این پلن قبلاً برای شما فعال شده است.",
+      });
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBuying("");
+    }
+  }
+
+  const planTitle = (id: string) => plans.find((plan) => plan.id === id)?.title || id;
+  const orderStatus: Record<string, string> = { paid: "پرداخت‌شده", pending: "در انتظار پرداخت", failed: "ناموفق", canceled: "لغوشده" };
+
   return (
     <>
+      {notice && (
+        <section className={`sg-glass sg-card`} role="status" style={{ borderColor: notice.kind === "success" ? "var(--brand-1)" : "var(--danger)" }}>
+          <p className="sg-small" style={{ margin: 0, color: notice.kind === "success" ? "var(--brand-1)" : "var(--danger)" }}>{notice.text}</p>
+        </section>
+      )}
+      {!manage && paymentSandbox && (
+        <p className="sg-small sg-muted" style={{ margin: 0 }}>
+          درگاه پرداخت در حالت آزمایشی زرین‌پال (سندباکس) است؛ برای دریافت واقعی، شناسه پذیرنده در تنظیمات سرور ثبت شود.
+        </p>
+      )}
+
       {manage && (
         <section className="sg-glass sg-card sg-rise">
           <div className="sg-card__head">
@@ -153,8 +206,8 @@ export function PlansPanel({ user }: { user: AuthUser }) {
             <input className="sg-input" style={{ flex: "1 1 140px" }} inputMode="numeric" placeholder="قیمت (تومان)" value={form.price ? String(form.price) : ""} onChange={(e) => setForm({ ...form, price: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} aria-label="قیمت" />
             <input className="sg-input" style={{ flex: "1 1 140px" }} placeholder="مدت (مثلاً ۳ ماهه)" value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} aria-label="مدت پلن" />
             <input className="sg-input" style={{ flex: "2 1 220px" }} placeholder="خلاصه پلن" value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} aria-label="خلاصه پلن" />
-            <input className="sg-input" style={{ flex: "2 1 220px" }} dir="ltr" placeholder="لینک تماس/خرید (اختیاری)" value={form.contact_url} onChange={(e) => setForm({ ...form, contact_url: e.target.value })} aria-label="لینک تماس" />
-            <textarea className="sg-input" style={{ flex: "1 1 100%", minHeight: 80 }} placeholder="توضیحات کامل پلن" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} aria-label="توضیحات پلن" />
+            <input className="sg-input" style={{ flex: "2 1 220px" }} dir="ltr" placeholder="لینک پشتیبانی/شروع (پس از خرید نمایش داده می‌شود)" value={form.contact_url} onChange={(e) => setForm({ ...form, contact_url: e.target.value })} aria-label="لینک پشتیبانی" />
+            <textarea className="sg-input" style={{ flex: "1 1 100%", minHeight: 80 }} placeholder="توضیحات کامل پلن (فقط برای خریداران نمایش داده می‌شود)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} aria-label="توضیحات پلن" />
             <label className="sg-small" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
               <input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} />
               انتشار برای مصرف‌کننده‌ها
@@ -171,7 +224,7 @@ export function PlansPanel({ user }: { user: AuthUser }) {
         <div className="sg-card__head">
           <div>
             <h3 className="sg-card__title">پلن‌های قابل ارائه</h3>
-            <p className="sg-card__sub">{manage ? "پلن‌های منتشرشده و پیش‌نویس‌های شما" : "پلن‌های منتشرشده تحلیلگران"}</p>
+            <p className="sg-card__sub">{manage ? "پلن‌های منتشرشده و پیش‌نویس‌های شما" : "پلن‌های منتشرشده تحلیلگران؛ خرید آنلاین با درگاه زرین‌پال"}</p>
           </div>
           <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(plans.length)} پلن</span>
         </div>
@@ -181,6 +234,8 @@ export function PlansPanel({ user }: { user: AuthUser }) {
         <div className="sg-grid-2" style={{ marginTop: "var(--space-4)" }}>
           {plans.map((plan) => {
             const own = plan.owner_id === user.id || user.role === "admin";
+            const locked = Boolean(plan.locked);
+            const purchased = Boolean(plan.purchased);
             return (
               <article key={plan.id} className="sg-glass sg-card sg-card--interactive">
                 <div className="sg-card__head">
@@ -194,11 +249,32 @@ export function PlansPanel({ user }: { user: AuthUser }) {
                 </div>
                 {plan.summary && <p style={{ margin: 0 }}>{plan.summary}</p>}
                 {plan.description && <p className="sg-small" style={{ margin: 0, whiteSpace: "pre-line" }}>{plan.description}</p>}
+                {locked && (
+                  <p className="sg-small sg-muted" style={{ margin: 0 }}>
+                    متن کامل و لینک پشتیبانی پس از خرید آنلاین برای شما نمایش داده می‌شود.
+                  </p>
+                )}
                 <div className="sg-task__result">
                   <span>قیمت: <strong>{plan.price > 0 ? `${faPrice.format(plan.price)} تومان` : "رایگان"}</strong></span>
-                  {plan.contact_url && (
+                  {purchased && <span className="sg-badge sg-badge--success"><span className="sg-dot" />خریداری‌شده</span>}
+                  {!manage && !own && purchased && plan.contact_url && (
                     <a href={plan.contact_url} target="_blank" rel="noopener noreferrer" className="sg-btn sg-btn--primary sg-btn--sm">
-                      درخواست / خرید
+                      شروع / پشتیبانی
+                    </a>
+                  )}
+                  {!manage && !own && !purchased && (
+                    <button
+                      type="button"
+                      className="sg-btn sg-btn--primary sg-btn--sm"
+                      disabled={buying === plan.id}
+                      onClick={() => void buy(plan)}
+                    >
+                      {buying === plan.id ? "در حال انتقال به درگاه…" : plan.price > 0 ? "خرید آنلاین" : "دریافت رایگان"}
+                    </button>
+                  )}
+                  {manage && own && plan.contact_url && (
+                    <a href={plan.contact_url} target="_blank" rel="noopener noreferrer" className="sg-btn sg-btn--glass sg-btn--sm">
+                      لینک پشتیبانی
                     </a>
                   )}
                 </div>
@@ -217,6 +293,36 @@ export function PlansPanel({ user }: { user: AuthUser }) {
           })}
         </div>
       </section>
+
+      {!manage && orders.length > 0 && (
+        <section className="sg-glass sg-card sg-rise">
+          <div className="sg-card__head">
+            <div>
+              <h3 className="sg-card__title">خریدهای من</h3>
+              <p className="sg-card__sub">وضعیت پرداخت‌ها و کد پیگیری درگاه</p>
+            </div>
+            <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(orders.length)} سفارش</span>
+          </div>
+          <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-3)" }}>
+            {orders.map((order) => (
+              <article key={order.id} className="sg-task" style={{ padding: "var(--space-3) var(--space-4)" }}>
+                <div className="sg-task__head">
+                  <div>
+                    <h4 className="sg-task__title">{planTitle(order.plan_id)}</h4>
+                    <p className="sg-small" style={{ margin: "4px 0 0" }}>
+                      {formatDate(order.created_at)} · {faPrice.format(order.amount_toman)} تومان
+                      {order.ref_id ? ` · کد پیگیری: ${order.ref_id}` : ""}
+                    </p>
+                  </div>
+                  <span className={`sg-badge ${order.status === "paid" ? "sg-badge--success" : order.status === "pending" ? "sg-badge--warning" : "sg-badge--danger"}`}>
+                    <span className="sg-dot" />{orderStatus[order.status] || order.status}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -234,6 +340,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
   const [published, setPublished] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -257,7 +364,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
     setBusy(true);
     setError("");
     try {
-      await api.createPost({
+      const created = await api.createPost({
         kind,
         title: kind === "blog" ? title.trim() : "",
         slug: kind === "blog" && slug.trim() ? slug.trim().toLowerCase() : null,
@@ -265,6 +372,12 @@ export function FeedPanel({ user }: { user: AuthUser }) {
         body: body.trim(),
         published: kind === "tweet" ? true : published,
       });
+      const deliveries = created.deliveries || [];
+      const sent = deliveries.filter((d) => d.status === "sent").length;
+      const failed = deliveries.filter((d) => d.status === "failed");
+      if (deliveries.length === 0) setNotice("");
+      else if (failed.length === 0) setNotice(`نوشته ثبت شد و به ${faNum.format(sent)} کانال متصل ارسال شد.`);
+      else setNotice(`نوشته ثبت شد؛ ${faNum.format(sent)} ارسال موفق و ${faNum.format(failed.length)} ارسال ناموفق: ${failed.map((d) => `${PROVIDER_LABEL[d.provider] || d.provider} (${d.error || "خطا"})`).join("، ")}`);
       setTitle("");
       setSlug("");
       setBody("");
@@ -320,6 +433,7 @@ export function FeedPanel({ user }: { user: AuthUser }) {
             </button>
           </form>
           {error && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }} role="alert">{error}</p>}
+          {notice && <p className="sg-small" style={{ color: "var(--brand-1)", marginTop: "var(--space-2)" }} role="status">{notice}</p>}
         </section>
       )}
 
@@ -354,6 +468,16 @@ export function FeedPanel({ user }: { user: AuthUser }) {
                   </span>
                 </div>
                 <p style={{ margin: 0, whiteSpace: "pre-line" }}>{post.kind === "blog" && post.body.length > 400 ? `${post.body.slice(0, 400)}…` : post.body}</p>
+                {post.deliveries && post.deliveries.length > 0 && (
+                  <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                    {post.deliveries.map((delivery) => (
+                      <span key={delivery.id} className={`sg-badge ${delivery.status === "sent" ? "sg-badge--success" : "sg-badge--danger"}`} title={delivery.error || undefined}>
+                        <span className="sg-dot" />
+                        {PROVIDER_LABEL[delivery.provider] || delivery.provider}: {delivery.status === "sent" ? "ارسال شد" : "ناموفق"}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="sg-task__actions">
                   {post.kind === "blog" && post.slug && post.published && (
                     <Link href={`/blog/${post.slug}`} className="sg-btn sg-btn--glass sg-btn--sm">مشاهده در وبلاگ</Link>
@@ -373,7 +497,91 @@ export function FeedPanel({ user }: { user: AuthUser }) {
 
 // ---------- Sources ----------
 
-export function SourcesPanel({ user }: { user: AuthUser }) {
+function SourceConnectBox({ source, xOAuth, onDone }: { source: AnalysisSource; xOAuth: boolean; onDone: () => Promise<void> | void }) {
+  const connectable = ["telegram", "x", "instagram", "youtube", "linkedin"].includes(source.provider);
+  const [botToken, setBotToken] = useState("");
+  const [chatId, setChatId] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [autoPublish, setAutoPublish] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!connectable) return null;
+
+  const oauthX = source.provider === "x" && xOAuth;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (source.provider === "telegram") {
+        await api.connectSource(source.id, { bot_token: botToken.trim(), chat_id: chatId.trim(), auto_publish: autoPublish });
+      } else if (oauthX) {
+        const result = await api.startXConnect(source.id);
+        window.location.href = result.authorize_url;
+        return;
+      } else {
+        await api.connectSource(source.id, { access_token: accessToken.trim(), auto_publish: autoPublish });
+      }
+      setBotToken("");
+      setChatId("");
+      setAccessToken("");
+      await onDone();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="sg-form-row" onSubmit={submit} style={{ marginTop: "var(--space-3)" }}>
+      {source.provider === "telegram" && (
+        <>
+          <input className="sg-input" style={{ flex: "2 1 220px" }} dir="ltr" placeholder="توکن ربات تلگرام (123456:ABC…)" value={botToken} onChange={(e) => setBotToken(e.target.value)} required aria-label="توکن ربات تلگرام" />
+          <input className="sg-input" style={{ flex: "1 1 160px" }} dir="ltr" placeholder="@channel یا chat_id" value={chatId} onChange={(e) => setChatId(e.target.value)} required aria-label="شناسه کانال تلگرام" />
+          <span className="sg-small sg-muted" style={{ flex: "1 1 100%" }}>
+            ربات را در کانال ادمین کنید تا عضویت و ارسال بررسی شود؛ توکن فقط در سرور ذخیره می‌شود و نمایش داده نمی‌شود.
+          </span>
+        </>
+      )}
+      {source.provider === "x" && !oauthX && (
+        <>
+          <input className="sg-input" style={{ flex: "2 1 260px" }} dir="ltr" placeholder="X access token" value={accessToken} onChange={(e) => setAccessToken(e.target.value)} required aria-label="توکن دسترسی ایکس" />
+          <span className="sg-small sg-muted" style={{ flex: "1 1 100%" }}>
+            اتصال OAuth ایکس روی سرور تنظیم نشده؛ می‌توانید access token حساب ایکس را وارد کنید.
+          </span>
+        </>
+      )}
+      {source.provider === "x" && oauthX && (
+        <span className="sg-small sg-muted" style={{ flex: "1 1 100%" }}>
+          با حساب ایکس وارد شوید تا مجوز خواندن و ارسال توییت داده شود (OAuth 2.0 PKCE).
+        </span>
+      )}
+      {source.provider !== "telegram" && source.provider !== "x" && (
+        <>
+          <input className="sg-input" style={{ flex: "2 1 260px" }} dir="ltr" placeholder={`access token ${PROVIDER_LABEL[source.provider] || source.provider}`} value={accessToken} onChange={(e) => setAccessToken(e.target.value)} required aria-label="توکن دسترسی" />
+          <span className="sg-small sg-muted" style={{ flex: "1 1 100%" }}>
+            حساب با توکن رسمی همان شبکه بررسی و به‌عنوان منبع تحلیل «متصل» نمایش داده می‌شود.
+          </span>
+        </>
+      )}
+      {source.provider !== "x" && (
+        <label className="sg-small" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+          <input type="checkbox" checked={autoPublish} onChange={(e) => setAutoPublish(e.target.checked)} />
+          ارسال خودکار توییت‌ها به این کانال
+        </label>
+      )}
+      <button type="submit" className="sg-btn sg-btn--primary sg-btn--sm" disabled={busy}>
+        {busy ? "در حال بررسی…" : oauthX ? "اتصال با X" : "اتصال و تأیید حساب"}
+      </button>
+      {error && <p className="sg-small" style={{ color: "var(--danger)", flex: "1 1 100%", margin: 0 }} role="alert">{error}</p>}
+    </form>
+  );
+}
+
+export function SourcesPanel({ user, xOAuth }: { user: AuthUser; xOAuth: boolean }) {
   const manage = isManager(user);
   const [sources, setSources] = useState<AnalysisSource[]>([]);
   const [provider, setProvider] = useState("telegram");
@@ -383,6 +591,7 @@ export function SourcesPanel({ user }: { user: AuthUser }) {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -398,6 +607,12 @@ export function SourcesPanel({ user }: { user: AuthUser }) {
 
   useEffect(() => {
     void load();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("connected")) setNotice("حساب با موفقیت متصل شد و آماده نمایش/ارسال است.");
+      else if (params.get("connect") === "failed") setNotice("اتصال حساب ناموفق بود؛ دوباره تلاش کنید.");
+      if (params.has("connected") || params.has("connect")) window.history.replaceState({}, "", window.location.pathname);
+    }
   }, [load]);
 
   async function submit(e: React.FormEvent) {
@@ -428,14 +643,34 @@ export function SourcesPanel({ user }: { user: AuthUser }) {
     }
   }
 
+  async function disconnect(id: string) {
+    try {
+      await api.disconnectSource(id);
+      setNotice("اتصال حساب قطع شد.");
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  async function toggleAuto(source: AnalysisSource) {
+    try {
+      await api.updateSource(source.id, { auto_publish: !source.auto_publish });
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
   return (
     <>
+      {notice && <p className="sg-small" style={{ margin: 0, color: "var(--brand-1)" }} role="status">{notice}</p>}
       {manage && (
         <section className="sg-glass sg-card sg-rise">
           <div className="sg-card__head">
             <div>
               <h3 className="sg-card__title">افزودن کانال یا شبکه اجتماعی</h3>
-              <p className="sg-card__sub">کانال تحلیل، حساب شبکه اجتماعی یا وب‌سایت خود را به عنوان منبع تحلیل معرفی کنید</p>
+              <p className="sg-card__sub">کانال تحلیل، حساب شبکه اجتماعی یا وب‌سایت خود را به عنوان منبع تحلیل معرفی و حساب‌های واقعی را متصل کنید</p>
             </div>
             <span className="sg-badge sg-badge--info"><span className="sg-dot" />نقش: {ROLE_LABELS[user.role]}</span>
           </div>
@@ -461,7 +696,7 @@ export function SourcesPanel({ user }: { user: AuthUser }) {
         <div className="sg-card__head">
           <div>
             <h3 className="sg-card__title">منابع تحلیل متصل‌شده</h3>
-            <p className="sg-card__sub">کانال‌ها و شبکه‌های اجتماعی تحلیلگران به عنوان منبع تحلیل</p>
+            <p className="sg-card__sub">کانال‌ها و شبکه‌های اجتماعی تحلیلگران؛ اتصال واقعی برای تلگرام، ایکس، اینستاگرام، یوتیوب و لینکدین</p>
           </div>
           <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(sources.length)} منبع</span>
         </div>
@@ -471,6 +706,7 @@ export function SourcesPanel({ user }: { user: AuthUser }) {
         <div className="sg-grid-2" style={{ marginTop: "var(--space-4)" }}>
           {sources.map((source) => {
             const own = source.owner_id === user.id || user.role === "admin";
+            const canAuto = source.provider === "telegram" || source.provider === "x";
             return (
               <article key={source.id} className="sg-glass sg-card">
                 <div className="sg-card__head">
@@ -481,14 +717,34 @@ export function SourcesPanel({ user }: { user: AuthUser }) {
                       {source.handle ? ` · ${source.handle}` : ""} · {source.author_name || "تحلیلگر"}
                     </p>
                   </div>
-                  <span className="sg-badge sg-badge--info"><span className="sg-dot" />منبع تحلیل</span>
+                  <span className={`sg-badge ${source.connected ? "sg-badge--success" : "sg-badge--info"}`}>
+                    <span className="sg-dot" />{source.connected ? "متصل" : "منبع تحلیل"}
+                  </span>
                 </div>
                 {source.description && <p className="sg-small" style={{ margin: 0 }}>{source.description}</p>}
+                {source.connected && (
+                  <p className="sg-small sg-muted" style={{ margin: 0 }}>
+                    {source.connected_at ? `اتصال از ${formatDate(source.connected_at)}` : "حساب متصل است"}
+                    {source.auto_publish && canAuto ? " · ارسال خودکار فعال" : ""}
+                  </p>
+                )}
+                {manage && own && source.connected && canAuto && (
+                  <label className="sg-small" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
+                    <input type="checkbox" checked={source.auto_publish} onChange={() => void toggleAuto(source)} />
+                    ارسال خودکار توییت‌ها به این حساب
+                  </label>
+                )}
+                {manage && own && !source.connected && (
+                  <SourceConnectBox source={source} xOAuth={xOAuth} onDone={load} />
+                )}
                 <div className="sg-task__actions">
                   {source.url && (
                     <a href={source.url} target="_blank" rel="noopener noreferrer" className="sg-btn sg-btn--glass sg-btn--sm" dir="ltr">
                       باز کردن منبع
                     </a>
+                  )}
+                  {manage && own && source.connected && (
+                    <button type="button" className="sg-btn sg-btn--glass sg-btn--sm" onClick={() => void disconnect(source.id)}>قطع اتصال</button>
                   )}
                   {manage && own && (
                     <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void remove(source.id)}>حذف</button>
