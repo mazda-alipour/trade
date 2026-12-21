@@ -1,0 +1,61 @@
+# Plan status
+
+Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Stage 0 bootstrap انجام شد)
+
+## Implementation stages
+| Stage | عنوان | وضعیت | تاریخ | گزارش |
+|-------|-------|-------|-------|-------|
+| 0 | Bootstrap + انتقال پلن | done | 2026-12-21 | [reports/00-bootstrap.md](reports/00-bootstrap.md) |
+| 1 | Phase 0: لایه داده + DQ | todo | — | — |
+| 2 | Phase 1: اعتبارسنجی + claim scoring + agents + API | todo | — | — |
+| 3 | Frontend soft-glass + ops/Docker | todo | — | — |
+| 4 | Integration QA نهایی | todo | — | — |
+
+| ID | Topic | State | Date | Queries | Sources | Outcome |
+|----|-------|-------|------|---------|---------|---------|
+| Stage 0 | Bootstrap | partial | 2026-12-21 | — | — | ریپو `trade` خالی است؛ به‌دلیل Plan mode فایل‌ها در `/root/.opencode/plan` نوشته شدند؛ commit/push نشده |
+| Stage 1 | Scope | done | 2026-12-21 | 5 سؤال مصاحبه | — | پروفایل تفکرات و ASSUMPTIONS ثبت شد؛ تنش «همه بازارها vs بودجه» باز است |
+| T01 | Market coverage | partial | 2026-12-21 | websearch 403؛ webfetch چند منبع | S1,S3,S14,S13,S16,S17 | فقط فهرست اولیه؛ ماتریس فرضی است |
+| T02 | Data infra | todo | — | — | — | پیشنهاد اولیه DuckDB+Parquet |
+| T03 | Alt/on-chain/macro | partial | 2026-12-21 | — | S16,S17 | FRED API و CFTC COT تأیید شدند؛ بقیه backlog |
+| T04 | Technical engine | todo | — | — | — | — |
+| T05 | Fundamental engine | partial | 2026-12-21 | — | S13 | SEC EDGAR API رایگان و بدون کلید تأیید شد |
+| T06 | Quant/ML/regime | todo | — | — | — | — |
+| T07 | Validation | partial | 2026-12-21 | — | S3,S4,S5,S6 | Nautilus فعال/LGPL؛ backtrader کهنه/GPL؛ vectorbt نیاز بررسی لایسنس |
+| T08 | News/social sentiment | partial | 2026-12-21 | — | S15 | ParsBERT موجود ولی آخرین فعالیت ۲۰۲۳؛ نیاز مدل/داده جدیدتر |
+| T09 | Claim extraction/scoring | todo | — | — | — | طراحی اولیه در معماری؛ تحقیق prior art انجام نشده |
+| T10 | Feedback/learning | todo | — | — | — | — |
+| T11 | Agentic architecture | partial | 2026-12-21 | — | S8..S13 | LangGraph/CrewAI فعال؛ MVP با state machine ساده |
+| T12 | Bot builder/execution | partial | 2026-12-21 | — | S3,S5,S6 | Freqtrade فعال/GPL؛ Nautilus گزینه اصلی |
+| T13 | Risk/portfolio | todo | — | — | — | — |
+| T14 | Options/binary | todo | — | — | — | سیاست پیشنهادی: عدم execution باینری |
+| T15 | Iran specifics | partial | 2026-12-21 | — | S14,S15 | pytse-client (GPL-3.0) و ParsBERT یافت شد؛ دسترسی/حقوقی باز |
+| T16 | Platform engineering | partial | 2026-12-21 | — | S1,S2 | محدودیت OpenAI برای ایران و قیمت‌گذاری تأیید شد |
+| T17 | Legal/compliance | todo | — | — | — | نیاز به منابع رسمی SEO/ESMA/FCA؛ فقط پرچم‌گذاری شد |
+| T18 | Competitive landscape | partial | 2026-12-21 | — | S7,S8,S9,S10,S18 | OpenBB/FinGPT/FinRobot/Qlib فعال؛ White space: scoring فارسی |
+| T19 | Product/UX | todo | — | — | — | UX اولیه در معماری |
+| T20 | Evaluation/KPIs/cost | partial | 2026-12-21 | — | S2 | مدل هزینه اولیه؛ نیاز به قیمت‌های تاریخ‌دار بیشتر |
+
+## Stages
+- [x] 0 Bootstrap (فقط draft در Plan path؛ commit/push نشده)
+- [x] 1 Scope (پاسخ‌های مالک + ASSUMPTIONS)
+- [ ] 2 Topics (0/20 کامل؛ 10 مورد partial)
+- [~] 3 Synthesis (نسخه اولیه نوشته شد)
+- [x] 4 Critic (نسخه اولیه)
+- [~] 5 Finalize (roadmap/risks/conclusion اولیه)
+
+## Open threads
+- تنش A2/A4: همه بازارها در MVP؟ نیاز به تصمیم مالک یا پذیرش فازبندی.
+- LLM provider: Iran در فهرست مجاز OpenAI نیست [S1]؛ provider قانونی/self-host باید انتخاب و تست شود.
+- T07: لایسنس دقیق vectorbt (NOASSERTION در GitHub API) و جایگزین‌های CPCV/DSR باید بررسی شود.
+- T15/T17: وضعیت رسمی API کارگزاری‌ها، دستورالعمل معاملات الگوریتمی و مجوز سیگنال‌دهی باید از منابع رسمی تأیید شود.
+- T08: مدل sentiment فارسی جدیدتر از ParsBERT (2023) لازم است؛ ToS تلگرام/X باید بررسی شود.
+- T09: prior art و روش‌های ضد‌بازی (deletion/copy detection، calibration) تحقیق کامل نشده.
+- امنیت: کلید خصوصی در چت ارسال شده؛ باید rotate شود و هرگز داخل ریپو/پلن قرار نگیرد.
+
+## Unpushed commits
+- هیچ commitی انجام نشد؛ Plan mode اجازه تغییر ریپو `trade` و commit/push را نمی‌دهد.
+
+## Notes for next session / agent اجرایی
+- این پوشه `/root/.opencode/plan` را به `docs/plan` ریپو `/root/tradeforce/trade` منتقل کن.
+- طبق `market-platform-planner`: branch `plan/market-platform`، commit پله‌ای با `scripts/checkpoint.sh`، سپس تکمیل T01..T20 با حداقل منابع/کوئری‌ها و validate_note.
