@@ -75,6 +75,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## Login (phone OTP + Google)
 - [x] 14 ورود با شماره موبایل (FarazSMS) و گوگل OAuth، صفحه `/login`، callback، نشست کاربر و خروج؛ گزارش: `docs/plan/reports/14-login-otp-google.md`.
 
+## Roles & analyst workspace
+- [x] 15 سه نقش مصرف‌کننده/تحلیلگر/ادمین، کنترل دسترسی هر بخش، پلن‌ها، توییت و وبلاگ داینامیک، منابع تحلیل، داده ورودی و مدیریت کاربران؛ گزارش: `docs/plan/reports/15-roles-modes.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 

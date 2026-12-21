@@ -1,0 +1,73 @@
+import { POSTS, type Post } from "@/lib/posts";
+
+export type PublicPost = {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  body: string;
+  created_at: string;
+  author_name?: string;
+};
+
+function apiBase(): string {
+  return process.env.API_INTERNAL_URL || "http://localhost:8000";
+}
+
+const faDate = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" });
+
+function toPost(raw: PublicPost): Post {
+  const paragraphs = raw.body
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const lead = paragraphs[0] || raw.body.slice(0, 180);
+  const description = lead.length > 180 ? `${lead.slice(0, 177)}…` : lead;
+  const words = raw.body.trim().split(/\s+/).length;
+  return {
+    slug: raw.slug,
+    title: raw.title,
+    description,
+    date: raw.created_at.slice(0, 10),
+    dateLabel: faDate.format(new Date(raw.created_at)),
+    readingMinutes: Math.max(1, Math.round(words / 200)),
+    category: raw.category || "تحلیل",
+    lead,
+    sections: paragraphs.length > 1
+      ? [{ heading: "متن کامل", paragraphs: paragraphs.slice(1) }]
+      : [{ heading: "متن کامل", paragraphs }],
+  };
+}
+
+export async function fetchPublicPosts(): Promise<Post[]> {
+  try {
+    const res = await fetch(`${apiBase()}/content/blog`, { cache: "no-store" });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as PublicPost[];
+    return rows.map(toPost);
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPublicPost(slug: string): Promise<Post | null> {
+  try {
+    const res = await fetch(`${apiBase()}/content/blog/${encodeURIComponent(slug)}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    return toPost((await res.json()) as PublicPost);
+  } catch {
+    return null;
+  }
+}
+
+export async function getAllPosts(): Promise<Post[]> {
+  const dynamicPosts = await fetchPublicPosts();
+  const slugs = new Set(POSTS.map((post) => post.slug));
+  return [...POSTS, ...dynamicPosts.filter((post) => !slugs.has(post.slug))].sort((a, b) => (a.date < b.date ? 1 : -1));
+}
+
+export async function getAnyPost(slug: string): Promise<Post | null> {
+  const staticPost = POSTS.find((post) => post.slug === slug);
+  if (staticPost) return staticPost;
+  return fetchPublicPost(slug);
+}

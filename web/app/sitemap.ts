@@ -5,7 +5,8 @@ import { TABS } from "@/lib/tabs";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const dashboard = TABS.map((tab) => ({
+  const privateSections = new Set(["admin", "feed"]);
+  const dashboard = TABS.filter((tab) => !privateSections.has(tab.id)).map((tab) => ({
     url: `${SITE_URL}${tab.path}`,
     lastModified: now,
     changeFrequency: "daily" as const,

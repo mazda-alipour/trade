@@ -5,7 +5,8 @@ import Link from "next/link";
 import { CandleChart } from "@/components/CandleChart";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandMark } from "@/components/BrandMark";
-import { authApi, getUser, type AuthUser } from "@/lib/auth";
+import { authApi, isManager, ROLE_LABELS, type AuthConfig, type AuthUser } from "@/lib/auth";
+import { AdminPanel, DatasetsCard, FeedPanel, PlansPanel, SourcesPanel } from "@/components/WorkspacePanels";
 import {
   api,
   DEMO_ANALYSTS,
@@ -32,6 +33,7 @@ import {
   type DataPeg,
   type GroupPayload,
   type JournalEntry,
+  type DatasetItem,
   type PegPayload,
   type RiskState,
   type SignalCard,
@@ -197,6 +199,34 @@ function Icon({ name }: { name: string }) {
           <path d="M6 6l12 12M18 6L6 18" />
         </svg>
       );
+    case "tag":
+      return (
+        <svg {...common}>
+          <path d="M3 12l9-9h8v8l-9 9-8-8z" />
+          <circle cx="16" cy="8" r="1.4" />
+        </svg>
+      );
+    case "chat":
+      return (
+        <svg {...common}>
+          <path d="M4 5h16v11H9l-5 4V5z" />
+          <path d="M8 9h8M8 12h5" />
+        </svg>
+      );
+    case "link":
+      return (
+        <svg {...common}>
+          <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+          <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        </svg>
+      );
+    case "settings":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" />
+        </svg>
+      );
     default:
       return (
         <svg {...common}>
@@ -219,6 +249,9 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
   const [needsToken, setNeedsToken] = useState(false);
   const [tokenDraft, setTokenDraft] = useState("");
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [config, setConfig] = useState<AuthConfig | null>(null);
+  const [datasets, setDatasets] = useState<DatasetItem[]>([]);
+  const [taskDataset, setTaskDataset] = useState("");
   const [loading, setLoading] = useState(true);
   const [logCheck, setLogCheck] = useState<{ valid: boolean; entries: number } | null>(null);
   const [note, setNote] = useState("");
@@ -259,48 +292,66 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
   }, []);
 
   const refreshCrawler = useCallback(async () => {
+    const sections = config?.sections || [];
     try {
-      const [st, gs, ps, ts] = await Promise.all([
-        api.crawlerStatus(),
-        api.crawlerGroups(),
-        api.crawlerPegs(),
-        api.crawlerTasks(),
-      ]);
-      setCrawlerStatus(st);
-      setGroups(gs);
-      setPegs(ps);
-      setTasks(ts);
-      await refreshTicks(ps);
+      if (sections.includes("crawler")) {
+        const [st, gs, ps] = await Promise.all([api.crawlerStatus(), api.crawlerGroups(), api.crawlerPegs()]);
+        setCrawlerStatus(st);
+        setGroups(gs);
+        setPegs(ps);
+        await refreshTicks(ps);
+      }
+      if (sections.includes("analysis")) {
+        setTasks(await api.crawlerTasks());
+      }
     } catch {
       /* keep last known state during transient failures */
     }
-  }, [refreshTicks]);
+  }, [refreshTicks, config]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setNeedsToken(false);
     try {
-      const [a, s, an, r, j, st, gs, ps, ts] = await Promise.all([
+      const cfg = await authApi.config();
+      setConfig(cfg);
+      if (!cfg.user) {
+        setAuthUser(null);
+        setNeedsToken(true);
+        setDemoMode(false);
+        return;
+      }
+      setAuthUser(cfg.user);
+      const sections = new Set(cfg.sections);
+      const [a, s, an, r, j] = await Promise.all([
         api.assets(),
-        api.signals(),
-        api.analysts(),
-        api.risk(),
-        api.journal(),
-        api.crawlerStatus(),
-        api.crawlerGroups(),
-        api.crawlerPegs(),
-        api.crawlerTasks(),
+        sections.has("signals") ? api.signals().catch(() => null) : Promise.resolve(null),
+        sections.has("analysts") ? api.analysts().catch(() => null) : Promise.resolve(null),
+        sections.has("risk") ? api.risk().catch(() => null) : Promise.resolve(null),
+        sections.has("journal") ? api.journal().catch(() => null) : Promise.resolve(null),
       ]);
       setAssets(a);
-      setSignals(s);
-      setAnalysts(an);
-      setRisk(r);
-      setJournal(j);
-      setCrawlerStatus(st);
-      setGroups(gs);
-      setPegs(ps);
-      setTasks(ts);
-      void refreshTicks(ps);
+      if (s) setSignals(s);
+      if (an) setAnalysts(an);
+      if (r) setRisk(r);
+      if (j) setJournal(j);
+      if (sections.has("crawler")) {
+        const [st, gs, ps] = await Promise.all([
+          api.crawlerStatus().catch(() => null),
+          api.crawlerGroups().catch(() => null),
+          api.crawlerPegs().catch(() => null),
+        ]);
+        if (st) setCrawlerStatus(st);
+        if (gs) setGroups(gs);
+        if (ps) {
+          setPegs(ps);
+          void refreshTicks(ps);
+        }
+      }
+      if (sections.has("analysis")) {
+        const ts = await api.crawlerTasks().catch(() => null);
+        if (ts) setTasks(ts);
+      }
       setDemoMode(false);
       const first = a.find((x) => x.symbol === "BTCUSDT") || a[0];
       if (first) {
@@ -321,23 +372,21 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshTicks]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
-    setAuthUser(getUser());
-  }, [needsToken]);
-
-  useEffect(() => {
     if (demoMode || needsToken) return;
+    const sections = config?.sections || [];
+    if (!sections.includes("crawler") && !sections.includes("analysis")) return;
     const timer = window.setInterval(() => {
       void refreshCrawler();
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [demoMode, needsToken, refreshCrawler]);
+  }, [demoMode, needsToken, refreshCrawler, config]);
 
   async function selectSymbol(symbol: string) {
     setActiveSymbol(symbol);
@@ -485,6 +534,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
       name,
       kind: taskKind,
       group_id: taskGroup || null,
+      dataset_id: taskDataset || null,
       total_items: total,
       unit: taskUnit.trim() || "item",
     };
@@ -499,6 +549,8 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
             kind: taskKind,
             group_id: taskGroup || null,
             peg_id: null,
+            dataset_id: taskDataset || null,
+            owner_id: authUser?.id ?? null,
             status: "queued",
             priority: 5,
             total_items: total,
@@ -619,6 +671,9 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
 
   const activeAsset = assets.find((a) => a.symbol === activeSymbol);
   const halted = risk.halted ?? risk.kill_switch;
+  const allowedSections = config?.user ? config.sections : null;
+  const allowed = (tab: TabId) => !allowedSections || allowedSections.includes(tab);
+  const canViewActive = allowed(activeTab);
 
   return (
     <div className="sg-app">
@@ -654,7 +709,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
             <span className="sg-tile" aria-hidden="true"><Icon name="edit" /></span>
             وبلاگ
           </Link>
-          {TABS.map((t) => (
+          {(config ? TABS.filter((t) => config.sections.includes(t.id)) : TABS).map((t) => (
             <Link
               key={t.id}
               href={t.path}
@@ -671,7 +726,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
         <div className="sg-sidebar__foot" style={{ marginTop: "auto", display: "grid", gap: "var(--space-3)" }}>
           <div className="sg-badge sg-badge--info" style={{ width: "fit-content" }}>
             <span className="sg-dot" />
-            {demoMode ? "حالت نمایشی" : "متصل به API"}
+            {demoMode ? "حالت نمایشی" : config?.user ? `نقش: ${ROLE_LABELS[config.user.role] || config.user.role}` : "متصل به API"}
           </div>
           <p className="sg-small" style={{ margin: 0 }}>
             هیچ سیگنالی بدون شواهد و شرط ابطال منتشر نمی‌شود.
@@ -695,6 +750,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
                   onClick={() => {
                     void authApi.logout();
                     setAuthUser(null);
+                    setConfig(null);
                     setNeedsToken(true);
                   }}
                 >
@@ -731,7 +787,14 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
-        {activeTab === "overview" && (
+        {config?.user && !canViewActive && (
+          <section className="sg-glass sg-card" role="alert">
+            <h3 className="sg-card__title">دسترسی این بخش فعال نیست</h3>
+            <p className="sg-muted">نقش شما ({ROLE_LABELS[config.user.role] || config.user.role}) به این بخش دسترسی ندارد. برای تغییر دسترسی با ادمین اصلی هماهنگ کنید.</p>
+          </section>
+        )}
+
+        {allowed("overview") && activeTab === "overview" && (
           <div id="panel-overview" role="region" aria-labelledby="tab-overview" className="sg-tab-panel">
           <section className="sg-grid-2 sg-rise" style={{ "--i": 0 } as React.CSSProperties}>
             <div className="sg-hero">
@@ -793,7 +856,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
-        {activeTab === "signals" && (
+        {allowed("signals") && activeTab === "signals" && (
           <div id="panel-signals" role="region" aria-labelledby="tab-signals" className="sg-tab-panel">
           <section className="sg-grid-2">
             <div className="sg-glass sg-card sg-rise" style={{ "--i": 5 } as React.CSSProperties}>
@@ -864,7 +927,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
-        {activeTab === "analysts" && (
+        {allowed("analysts") && activeTab === "analysts" && (
           <div id="panel-analysts" role="region" aria-labelledby="tab-analysts" className="sg-tab-panel">
           <section className="sg-glass sg-card sg-rise" style={{ "--i": 7 } as React.CSSProperties}>
             <div className="sg-card__head">
@@ -914,7 +977,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
-        {activeTab === "risk" && (
+        {allowed("risk") && activeTab === "risk" && (
           <div id="panel-risk" role="region" aria-labelledby="tab-risk" className="sg-tab-panel">
             <div className="sg-glass sg-card sg-rise" style={{ "--i": 8 } as React.CSSProperties}>
               <div className="sg-card__head">
@@ -939,17 +1002,21 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
                   </span>
                 </dd>
               </dl>
-              <button type="button" className={`sg-btn ${risk.kill_switch ? "sg-btn--glass" : "sg-btn--danger"}`} onClick={() => void toggleKill()} disabled={busy}>
-                {risk.kill_switch ? "آزادسازی kill-switch" : "فعال‌سازی kill-switch"}
-              </button>
+              {isManager(config?.user) ? (
+                <button type="button" className={`sg-btn ${risk.kill_switch ? "sg-btn--glass" : "sg-btn--danger"}`} onClick={() => void toggleKill()} disabled={busy}>
+                  {risk.kill_switch ? "آزادسازی kill-switch" : "فعال‌سازی kill-switch"}
+                </button>
+              ) : (
+                <span className="sg-badge sg-badge--info">کنترل kill-switch فقط برای تحلیلگر و ادمین</span>
+              )}
               <p className="sg-small" style={{ marginTop: "var(--space-3)" }}>
-                فعال‌سازی/آزادسازی فقط با توکن مالک؛ در حالت متوقف هیچ سفارشی پذیرفته نمی‌شود.
+                فعال‌سازی/آزادسازی فقط برای تحلیلگر و ادمین اصلی؛ در حالت متوقف هیچ سفارشی پذیرفته نمی‌شود.
               </p>
             </div>
           </div>
         )}
 
-        {activeTab === "journal" && (
+        {allowed("journal") && activeTab === "journal" && (
           <div id="panel-journal" role="region" aria-labelledby="tab-journal" className="sg-tab-panel">
             <div className="sg-glass sg-card sg-rise" style={{ "--i": 9 } as React.CSSProperties}>
               <div className="sg-card__head">
@@ -988,7 +1055,7 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
-        {activeTab === "crawler" && (
+        {allowed("crawler") && activeTab === "crawler" && (
           <div id="panel-crawler" role="region" aria-labelledby="tab-crawler" className="sg-tab-panel">
           <section className="sg-rise" style={{ "--i": 10 } as React.CSSProperties}>
             <div className="sg-glass sg-card" style={{ marginBottom: "var(--space-5)" }}>
@@ -1207,8 +1274,9 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
-        {activeTab === "analysis" && (
-          <div id="panel-analysis" role="region" aria-labelledby="tab-analysis" className="sg-tab-panel">
+        {allowed("analysis") && activeTab === "analysis" && (
+          <div id="panel-analysis" role="region" aria-labelledby="tab-analysis" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+          {config?.user && <DatasetsCard user={config.user} onChange={setDatasets} />}
           <section className="sg-glass sg-card sg-rise" style={{ "--i": 11 } as React.CSSProperties}>
             <div className="sg-card__head">
               <div>
@@ -1229,12 +1297,22 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
                 <option value="aggregation">تجمیع داده</option>
                 <option value="custom">سفارشی</option>
               </select>
-              <select className="sg-input" value={taskGroup} onChange={(e) => setTaskGroup(e.target.value)} aria-label="گروه داده">
-                <option value="">بدون گروه</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>{g.name}</option>
-                ))}
-              </select>
+              {groups.length > 0 && (
+                <select className="sg-input" value={taskGroup} onChange={(e) => setTaskGroup(e.target.value)} aria-label="گروه داده">
+                  <option value="">بدون گروه</option>
+                  {groups.map((g) => (
+                    <option key={g.id} value={g.id}>{g.name}</option>
+                  ))}
+                </select>
+              )}
+              {datasets.length > 0 && (
+                <select className="sg-input" value={taskDataset} onChange={(e) => setTaskDataset(e.target.value)} aria-label="مجموعه داده ورودی">
+                  <option value="">بدون داده ورودی</option>
+                  {datasets.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name} ({faNum.format(d.rows_count)} ردیف)</option>
+                  ))}
+                </select>
+              )}
               <input className="sg-input" inputMode="numeric" placeholder="تعداد کل آیتم‌ها" value={taskTotal} onChange={(e) => setTaskTotal(e.target.value.replace(/[^0-9]/g, ""))} aria-label="تعداد کل آیتم‌ها" />
               <input className="sg-input" placeholder="واحد (متن کامنت، پیام…)" value={taskUnit} onChange={(e) => setTaskUnit(e.target.value)} aria-label="واحد آیتم" />
               <button type="submit" className="sg-btn sg-btn--primary" disabled={taskBusy !== null || !taskName.trim()}>
@@ -1313,6 +1391,30 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
           </div>
         )}
 
+
+        {allowed("plans") && activeTab === "plans" && config?.user && (
+          <div id="panel-plans" role="region" aria-labelledby="tab-plans" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+            <PlansPanel user={config.user} />
+          </div>
+        )}
+
+        {allowed("feed") && activeTab === "feed" && config?.user && (
+          <div id="panel-feed" role="region" aria-labelledby="tab-feed" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+            <FeedPanel user={config.user} />
+          </div>
+        )}
+
+        {allowed("sources") && activeTab === "sources" && config?.user && (
+          <div id="panel-sources" role="region" aria-labelledby="tab-sources" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+            <SourcesPanel user={config.user} />
+          </div>
+        )}
+
+        {allowed("admin") && activeTab === "admin" && config?.user && (
+          <div id="panel-admin" role="region" aria-labelledby="tab-admin" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+            <AdminPanel user={config.user} />
+          </div>
+        )}
 
         <footer className="sg-small" style={{ textAlign: "center", paddingBlock: "var(--space-4)" }}>
           TradeForce · ابزار خصوصی · {loading ? "در حال همگام‌سازی…" : demoMode ? "داده نمایشی" : "داده زنده"}

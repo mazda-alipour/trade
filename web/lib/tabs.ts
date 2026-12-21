@@ -1,4 +1,15 @@
-export type TabId = "overview" | "signals" | "analysts" | "risk" | "journal" | "crawler" | "analysis";
+export type TabId =
+  | "overview"
+  | "signals"
+  | "analysts"
+  | "risk"
+  | "journal"
+  | "crawler"
+  | "analysis"
+  | "plans"
+  | "feed"
+  | "sources"
+  | "admin";
 
 export type Tab = {
   id: TabId;
@@ -70,9 +81,45 @@ export const TABS: Tab[] = [
     path: "/analysis",
     label: "تسک‌های تحلیل",
     title: "مدیریت تسک‌های تحلیل",
-    sub: "وضعیت، پیشرفت و کنترل اجرا",
+    sub: "وضعیت، پیشرفت، داده ورودی و کنترل اجرا",
     icon: "layers",
     description: "مدیریت تسک‌های سنگین تحلیل داده مانند تحلیل احساس روی میلیون‌ها کامنت با وضعیت، پیشرفت و کنترل اجرا.",
+  },
+  {
+    id: "plans",
+    path: "/plans",
+    label: "پلن‌ها",
+    title: "پلن‌های سرمایه‌گذاری و آموزش",
+    sub: "پلن‌های تحلیلگران برای فروش",
+    icon: "tag",
+    description: "پلن‌های سرمایه‌گذاری، سیگنال و آموزش ارائه‌شده توسط تحلیلگران TradeForce.",
+  },
+  {
+    id: "feed",
+    path: "/feed",
+    label: "توییت‌ها و وبلاگ",
+    title: "توییت‌ها و نوشته‌ها",
+    sub: "شبکه داخلی تحلیلگران + وبلاگ",
+    icon: "chat",
+    description: "توییت‌های داخلی تحلیلگران، نوشتن مقاله وبلاگ و مرور نوشته‌های منتشرشده.",
+  },
+  {
+    id: "sources",
+    path: "/sources",
+    label: "منابع تحلیل",
+    title: "شبکه‌ها و منابع تحلیل",
+    sub: "کانال‌ها و شبکه‌های اجتماعی تحلیلگران",
+    icon: "link",
+    description: "فهرست کانال‌های تحلیل، شبکه‌های اجتماعی و منابع متصل‌شده توسط تحلیلگران.",
+  },
+  {
+    id: "admin",
+    path: "/admin",
+    label: "مدیریت دسترسی",
+    title: "مدیریت کاربران و دسترسی‌ها",
+    sub: "نقش‌ها و دسترسی هر بخش",
+    icon: "settings",
+    description: "مدیریت نقش کاربران (مصرف‌کننده، تحلیلگر، ادمین) و کنترل دسترسی هر نقش به بخش‌های برنامه.",
   },
 ];
 

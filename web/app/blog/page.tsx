@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicShell } from "@/components/PublicShell";
-import { POSTS } from "@/lib/posts";
+import { getAllPosts } from "@/lib/content";
 import { SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -20,14 +20,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BlogPage() {
+export const dynamic = "force-dynamic";
+
+export default async function BlogPage() {
+  const posts = await getAllPosts();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Blog",
     name: "وبلاگ TradeForce",
     url: `${SITE_URL}/blog`,
     inLanguage: "fa-IR",
-    blogPost: POSTS.map((post) => ({
+    blogPost: posts.map((post) => ({
       "@type": "BlogPosting",
       headline: post.title,
       datePublished: post.date,
@@ -44,7 +47,7 @@ export default function BlogPage() {
         <p className="sg-small">مقاله‌های کوتاه و کاربردی از اصول طراحی و تصمیم‌گیری در TradeForce.</p>
       </header>
       <div className="sg-post-grid">
-        {POSTS.map((post) => (
+        {posts.map((post) => (
           <article key={post.slug} className="sg-glass sg-card sg-post-card">
             <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center", flexWrap: "wrap" }}>
               <span className="sg-badge sg-badge--info">{post.category}</span>

@@ -7,14 +7,28 @@ export type AuthUser = {
   name: string | null;
   avatar: string | null;
   provider: string;
+  role: "consumer" | "analyst" | "admin";
 };
 
 export type AuthConfig = {
   phone_enabled: boolean;
   google_enabled: boolean;
   public_app_url: string;
+  roles: string[];
+  all_sections: string[];
+  sections: string[];
   user: AuthUser | null;
 };
+
+export const ROLE_LABELS: Record<string, string> = {
+  consumer: "مصرف‌کننده",
+  analyst: "تحلیلگر",
+  admin: "ادمین اصلی",
+};
+
+export function isManager(user: AuthUser | null | undefined): boolean {
+  return user?.role === "analyst" || user?.role === "admin";
+}
 
 const USER_KEY = "tf-auth-user";
 
@@ -58,7 +72,7 @@ async function authFetch<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const authApi = {
-  config: () => authFetch<AuthConfig>("/auth/config", { headers: { Authorization: "" } }),
+  config: () => authFetch<AuthConfig>("/auth/config"),
   requestOtp: (phone: string) =>
     authFetch<{ ok: boolean; expires_in: number; resend_in: number }>("/auth/otp/request", {
       method: "POST",

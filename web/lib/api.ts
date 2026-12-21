@@ -130,6 +130,8 @@ export type TaskEvent = {
 
 export type AnalysisTask = {
   id: string;
+  dataset_id?: string | null;
+  owner_id?: number | null;
   name: string;
   description: string;
   kind: AnalysisTaskKind;
@@ -179,6 +181,7 @@ export type TaskPayload = {
   kind?: AnalysisTaskKind;
   group_id?: string | null;
   peg_id?: string | null;
+  dataset_id?: string | null;
   priority?: number;
   total_items?: number;
   unit?: string;
@@ -261,6 +264,141 @@ export const api = {
   taskAction: (id: string, action: "start" | "pause" | "resume" | "cancel" | "retry") =>
     request<AnalysisTask>(`/crawler/tasks/${encodeURIComponent(id)}/action`, { method: "POST", body: JSON.stringify({ action }) }),
   deleteTask: (id: string) => request<{ deleted: boolean }>(`/crawler/tasks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  datasets: () => request<DatasetItem[]>("/analysis/datasets"),
+  createDataset: (payload: DatasetPayload) =>
+    request<DatasetItem>("/analysis/datasets", { method: "POST", body: JSON.stringify(payload) }),
+  deleteDataset: (id: string) =>
+    request<{ deleted: boolean }>(`/analysis/datasets/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  plans: () => request<PlanItem[]>("/plans"),
+  createPlan: (payload: PlanPayload) => request<PlanItem>("/plans", { method: "POST", body: JSON.stringify(payload) }),
+  updatePlan: (id: string, payload: Partial<PlanPayload>) =>
+    request<PlanItem>(`/plans/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deletePlan: (id: string) => request<{ deleted: boolean }>(`/plans/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  posts: () => request<FeedPost[]>("/content/posts"),
+  createPost: (payload: PostPayload) =>
+    request<FeedPost>("/content/posts", { method: "POST", body: JSON.stringify(payload) }),
+  updatePost: (id: string, payload: Partial<PostPayload>) =>
+    request<FeedPost>(`/content/posts/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(payload) }),
+  deletePost: (id: string) => request<{ deleted: boolean }>(`/content/posts/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  sources: () => request<AnalysisSource[]>("/sources"),
+  createSource: (payload: SourcePayload) =>
+    request<AnalysisSource>("/sources", { method: "POST", body: JSON.stringify(payload) }),
+  deleteSource: (id: string) => request<{ deleted: boolean }>(`/sources/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  adminUsers: () => request<AuthUserRow[]>("/admin/users"),
+  setUserRole: (id: number, role: string) =>
+    request<AuthUserRow>(`/admin/users/${id}/role`, { method: "PATCH", body: JSON.stringify({ role }) }),
+  permissions: () => request<PermissionMatrix>("/admin/permissions"),
+  setRolePermissions: (role: string, sections: string[]) =>
+    request<PermissionMatrix>(`/admin/permissions/${encodeURIComponent(role)}`, {
+      method: "PUT",
+      body: JSON.stringify({ sections }),
+    }),
+};
+
+export type DatasetItem = {
+  id: string;
+  owner_id: number;
+  name: string;
+  kind: "manual" | "file" | "link";
+  format: string;
+  source_url: string | null;
+  rows_count: number;
+  preview: unknown[];
+  created_at: string;
+};
+
+export type DatasetPayload = {
+  name: string;
+  kind: "manual" | "file" | "link";
+  content?: string;
+  rows?: unknown[];
+  source_url?: string;
+};
+
+export type PlanItem = {
+  id: string;
+  owner_id: number;
+  title: string;
+  kind: "investment" | "training" | "signal" | "other";
+  summary: string;
+  description: string;
+  price: number;
+  duration: string;
+  contact_url: string;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PlanPayload = {
+  title: string;
+  kind: PlanItem["kind"];
+  summary: string;
+  description: string;
+  price: number;
+  duration: string;
+  contact_url: string;
+  published: boolean;
+};
+
+export type FeedPost = {
+  id: string;
+  owner_id: number;
+  kind: "tweet" | "blog";
+  title: string;
+  slug: string | null;
+  category: string;
+  body: string;
+  published: boolean;
+  created_at: string;
+  updated_at: string;
+  author_name?: string;
+  author_role?: string;
+};
+
+export type PostPayload = {
+  kind: "tweet" | "blog";
+  title: string;
+  slug?: string | null;
+  category: string;
+  body: string;
+  published: boolean;
+};
+
+export type AnalysisSource = {
+  id: string;
+  owner_id: number;
+  provider: string;
+  title: string;
+  handle: string;
+  url: string;
+  description: string;
+  created_at: string;
+  author_name?: string;
+};
+
+export type SourcePayload = {
+  provider: string;
+  title: string;
+  handle: string;
+  url: string;
+  description: string;
+};
+
+export type AuthUserRow = {
+  id: number;
+  phone: string | null;
+  email: string | null;
+  name: string | null;
+  avatar: string | null;
+  provider: string;
+  role: string;
+};
+
+export type PermissionMatrix = {
+  roles: string[];
+  sections: string[];
+  matrix: Record<string, Record<string, boolean>>;
 };
 
 export const DEMO_ASSETS: Asset[] = [

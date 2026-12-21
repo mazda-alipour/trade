@@ -24,6 +24,14 @@ GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo"
 FARAZSMS_PATTERN_ENDPOINT = "https://api.iranpayamak.com/ws/v1/sms/pattern"
 
+ROLES = ("consumer", "analyst", "admin")
+SECTIONS = ("overview", "signals", "analysts", "risk", "journal", "analysis", "plans", "feed", "sources", "crawler", "admin")
+DEFAULT_ROLE_SECTIONS: dict[str, tuple[str, ...]] = {
+    "consumer": ("overview", "signals", "analysts", "risk", "journal", "plans", "feed", "sources"),
+    "analyst": ("overview", "signals", "analysts", "risk", "journal", "analysis", "plans", "feed", "sources"),
+    "admin": SECTIONS,
+}
+
 
 class AuthError(Exception):
     def __init__(self, status_code: int, detail: str) -> None:
@@ -133,6 +141,33 @@ class AuthService:
                 )
                 """
             )
+            columns = {row["name"] for row in con.execute("PRAGMA table_info(users)").fetchall()}
+            if "role" not in columns:
+                con.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'consumer'")
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS role_permissions (
+                    role TEXT NOT NULL,
+                    section TEXT NOT NULL,
+                    allowed INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (role, section)
+                )
+                """
+            )
+            existing = con.execute("SELECT COUNT(*) AS n FROM role_permissions").fetchone()["n"]
+            if not existing:
+                for role, sections in DEFAULT_ROLE_SECTIONS.items():
+                    for section in SECTIONS:
+                        con.execute(
+                            "INSERT INTO role_permissions (role, section, allowed) VALUES (?, ?, ?)",
+                            (role, section, 1 if section in sections else 0),
+                        )
+            admin_phones = [normalize_phone(p) for p in self.settings.admin_phones.split(",") if p.strip()]
+            admin_emails = [e.strip().lower() for e in self.settings.admin_emails.split(",") if e.strip()]
+            if admin_phones:
+                con.executemany("UPDATE users SET role = 'admin' WHERE phone = ?", [(p,) for p in admin_phones])
+            if admin_emails:
+                con.executemany("UPDATE users SET role = 'admin' WHERE lower(email) = ?", [(e,) for e in admin_emails])
 
     # ---------- config ----------
 
@@ -151,7 +186,75 @@ class AuthService:
             "phone_enabled": self.phone_enabled,
             "google_enabled": self.google_enabled,
             "public_app_url": self.settings.public_app_url,
+            "roles": list(ROLES),
+            "all_sections": list(SECTIONS),
         }
+
+    def _is_admin_identity(self, *, phone: str | None = None, email: str | None = None) -> bool:
+        phones = {normalize_phone(p) for p in self.settings.admin_phones.split(",") if p.strip()}
+        emails = {e.strip().lower() for e in self.settings.admin_emails.split(",") if e.strip()}
+        if phone and normalize_phone(phone) in phones:
+            return True
+        if email and email.strip().lower() in emails:
+            return True
+        return False
+
+    def effective_sections(self, user: dict[str, Any]) -> list[str]:
+        if user.get("role") == "admin":
+            return list(SECTIONS)
+        with self._connect() as con:
+            rows = con.execute(
+                "SELECT section FROM role_permissions WHERE role = ? AND allowed = 1",
+                (user.get("role") or "consumer",),
+            ).fetchall()
+        allowed = {row["section"] for row in rows}
+        return [section for section in SECTIONS if section in allowed]
+
+    def list_users(self) -> list[dict[str, Any]]:
+        with self._connect() as con:
+            rows = con.execute("SELECT * FROM users ORDER BY id ASC").fetchall()
+        return [self._user_dict(row) for row in rows]
+
+    def set_user_role(self, user_id: int, role: str) -> dict[str, Any]:
+        if role not in ROLES:
+            raise AuthError(422, "نقش نامعتبر است")
+        with self._connect() as con:
+            row = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            if not row:
+                raise AuthError(404, "کاربر یافت نشد")
+            if row["role"] == "admin" and role != "admin":
+                admins = con.execute("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'").fetchone()["n"]
+                if admins <= 1:
+                    raise AuthError(409, "حداقل یک ادمین باید باقی بماند")
+            con.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+            row = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return self._user_dict(row)
+
+    def permission_matrix(self) -> dict[str, Any]:
+        with self._connect() as con:
+            rows = con.execute("SELECT role, section, allowed FROM role_permissions").fetchall()
+        matrix: dict[str, dict[str, bool]] = {role: {s: role == "admin" for s in SECTIONS} for role in ROLES}
+        for row in rows:
+            if row["role"] in matrix and row["section"] in SECTIONS and row["role"] != "admin":
+                matrix[row["role"]][row["section"]] = bool(row["allowed"])
+        return {"roles": list(ROLES), "sections": list(SECTIONS), "matrix": matrix}
+
+    def set_role_permissions(self, role: str, sections: list[str]) -> dict[str, Any]:
+        if role not in ROLES:
+            raise AuthError(422, "نقش نامعتبر است")
+        if role == "admin":
+            raise AuthError(400, "دسترسی ادمین همیشه کامل است")
+        wanted = {section for section in sections if section in SECTIONS}
+        with self._connect() as con:
+            for section in SECTIONS:
+                con.execute(
+                    """
+                    INSERT INTO role_permissions (role, section, allowed) VALUES (?, ?, ?)
+                    ON CONFLICT(role, section) DO UPDATE SET allowed = excluded.allowed
+                    """,
+                    (role, section, 1 if section in wanted else 0),
+                )
+        return self.permission_matrix()
 
     # ---------- helpers ----------
 
@@ -167,6 +270,7 @@ class AuthService:
             raise AuthError(403, "این حساب گوگل اجازه دسترسی ندارد")
 
     def _user_dict(self, row: sqlite3.Row) -> dict[str, Any]:
+        keys = row.keys()
         return {
             "id": row["id"],
             "phone": row["phone"],
@@ -174,6 +278,7 @@ class AuthService:
             "name": row["name"],
             "avatar": row["avatar"],
             "provider": row["provider"],
+            "role": row["role"] if "role" in keys and row["role"] else "consumer",
         }
 
     def _get_or_create_user(self, *, phone: str | None = None, email: str | None = None, name: str | None = None, avatar: str | None = None, provider: str) -> dict[str, Any]:
@@ -185,14 +290,24 @@ class AuthService:
             if row is None and email:
                 row = con.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (email,)).fetchone()
             if row is None:
+                role = "admin" if self._is_admin_identity(phone=phone, email=email) else "consumer"
                 cur = con.execute(
-                    "INSERT INTO users (phone, email, name, avatar, provider, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-                    (phone, email.lower() if email else None, name, avatar, provider, now),
+                    "INSERT INTO users (phone, email, name, avatar, provider, created_at, role) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (phone, email.lower() if email else None, name, avatar, provider, now, role),
                 )
                 row = con.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
-            elif avatar and not row["avatar"]:
-                con.execute("UPDATE users SET avatar = ? WHERE id = ?", (avatar, row["id"]))
-                row = con.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
+            else:
+                updates: list[str] = []
+                if avatar and not row["avatar"]:
+                    updates.append("avatar")
+                if self._is_admin_identity(phone=phone or row["phone"], email=email or row["email"]) and row["role"] != "admin":
+                    updates.append("role")
+                if "avatar" in updates:
+                    con.execute("UPDATE users SET avatar = ? WHERE id = ?", (avatar, row["id"]))
+                if "role" in updates:
+                    con.execute("UPDATE users SET role = 'admin' WHERE id = ?", (row["id"],))
+                if updates:
+                    row = con.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
         return self._user_dict(row)
 
     def _create_session(self, user_id: int) -> str:

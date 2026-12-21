@@ -170,6 +170,8 @@ class AnalysisTask(BaseModel):
     kind: AnalysisTaskKind = AnalysisTaskKind.sentiment
     group_id: str | None = None
     peg_id: str | None = None
+    dataset_id: str | None = None
+    owner_id: int | None = None
     status: AnalysisTaskStatus = AnalysisTaskStatus.queued
     priority: int = Field(default=5, ge=1, le=10)
     total_items: int = Field(default=0, ge=0)
@@ -192,6 +194,8 @@ class TaskCreate(BaseModel):
     kind: AnalysisTaskKind = AnalysisTaskKind.sentiment
     group_id: str | None = None
     peg_id: str | None = None
+    dataset_id: str | None = None
+    owner_id: int | None = None
     priority: int = Field(default=5, ge=1, le=10)
     total_items: int = Field(default=0, ge=0)
     unit: str = "item"

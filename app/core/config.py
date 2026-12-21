@@ -41,6 +41,8 @@ class Settings:
     farazsms_pattern_variable: str = field(default_factory=lambda: os.getenv("FARAZSMS_PATTERN_VARIABLE", "cod"))
     allowed_phones: str = field(default_factory=lambda: os.getenv("TRADEFORCE_ALLOWED_PHONES", ""))
     allowed_emails: str = field(default_factory=lambda: os.getenv("TRADEFORCE_ALLOWED_EMAILS", ""))
+    admin_phones: str = field(default_factory=lambda: os.getenv("TRADEFORCE_ADMIN_PHONES", ""))
+    admin_emails: str = field(default_factory=lambda: os.getenv("TRADEFORCE_ADMIN_EMAILS", ""))
     auth_otp_ttl_seconds: int = field(default_factory=lambda: int(os.getenv("AUTH_OTP_TTL_SECONDS", "120")))
     auth_otp_resend_seconds: int = field(default_factory=lambda: int(os.getenv("AUTH_OTP_RESEND_SECONDS", "90")))
     auth_otp_max_attempts: int = field(default_factory=lambda: int(os.getenv("AUTH_OTP_MAX_ATTEMPTS", "5")))

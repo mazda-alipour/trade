@@ -104,6 +104,8 @@ class AnalysisTaskManager:
                 kind=payload.kind,
                 group_id=payload.group_id,
                 peg_id=payload.peg_id,
+                dataset_id=payload.dataset_id,
+                owner_id=getattr(payload, "owner_id", None),
                 status=AnalysisTaskStatus.queued,
                 priority=payload.priority,
                 total_items=total,

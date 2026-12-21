@@ -2,18 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PublicShell } from "@/components/PublicShell";
-import { getPost, POSTS } from "@/lib/posts";
+import { getAllPosts, getAnyPost } from "@/lib/content";
 import { SITE_URL } from "@/lib/seo";
 
 type Params = { slug: string };
 
-export function generateStaticParams(): Params[] {
-  return POSTS.map((post) => ({ slug: post.slug }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
-  const post = getPost(slug);
+  const post = await getAnyPost(slug);
   if (!post) return { title: "مقاله یافت نشد" };
   const url = `${SITE_URL}/blog/${post.slug}`;
   return {
@@ -37,7 +33,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function BlogPostPage({ params }: { params: Promise<Params> }) {
   const { slug } = await params;
-  const post = getPost(slug);
+  const post = await getAnyPost(slug);
   if (!post) notFound();
   const url = `${SITE_URL}/blog/${post.slug}`;
   const jsonLd = {
@@ -53,7 +49,8 @@ export default async function BlogPostPage({ params }: { params: Promise<Params>
     publisher: { "@type": "Organization", name: "TradeForce", url: SITE_URL },
     articleSection: post.category,
   };
-  const related = POSTS.filter((p) => p.slug !== post.slug).slice(0, 2);
+  const allPosts = await getAllPosts();
+  const related = allPosts.filter((p) => p.slug !== post.slug).slice(0, 2);
 
   return (
     <PublicShell>

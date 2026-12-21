@@ -1,0 +1,829 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  api,
+  type AnalysisSource,
+  type AuthUserRow,
+  type DatasetItem,
+  type FeedPost,
+  type PermissionMatrix,
+  type PlanItem,
+  type PlanPayload,
+} from "@/lib/api";
+import { isManager, ROLE_LABELS, type AuthUser } from "@/lib/auth";
+
+const faNum = new Intl.NumberFormat("fa-IR");
+const faPrice = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 });
+
+function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (message === "UNAUTHORIZED") return "نشست منقضی شده است؛ دوباره وارد شوید.";
+  if (message === "API 403") return "دسترسی این بخش برای نقش شما فعال نیست.";
+  return message || "خطای نامشخص";
+}
+
+function formatDate(value: string): string {
+  try {
+    return new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  } catch {
+    return value;
+  }
+}
+
+const PLAN_KIND_LABEL: Record<string, string> = {
+  investment: "سرمایه‌گذاری",
+  training: "آموزش",
+  signal: "سیگنال",
+  other: "سایر",
+};
+
+const PROVIDER_LABEL: Record<string, string> = {
+  telegram: "تلگرام",
+  x: "ایکس (توییتر)",
+  instagram: "اینستاگرام",
+  youtube: "یوتیوب",
+  website: "وب‌سایت",
+  other: "سایر",
+};
+
+const SECTION_LABEL: Record<string, string> = {
+  overview: "نمای کلی",
+  signals: "سیگنال‌ها",
+  analysts: "تحلیلگران",
+  risk: "ریسک و kill-switch",
+  journal: "ژورنال",
+  analysis: "تسک‌های تحلیل",
+  plans: "پلن‌ها",
+  feed: "توییت‌ها و وبلاگ",
+  sources: "منابع تحلیل",
+  crawler: "داده کرالر",
+  admin: "مدیریت دسترسی",
+};
+
+// ---------- Plans ----------
+
+const emptyPlan: PlanPayload = {
+  title: "",
+  kind: "investment",
+  summary: "",
+  description: "",
+  price: 0,
+  duration: "",
+  contact_url: "",
+  published: true,
+};
+
+export function PlansPanel({ user }: { user: AuthUser }) {
+  const manage = isManager(user);
+  const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [form, setForm] = useState<PlanPayload>(emptyPlan);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      setPlans(await api.plans());
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.title.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.createPlan(form);
+      setForm(emptyPlan);
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePublish(plan: PlanItem) {
+    try {
+      await api.updatePlan(plan.id, { published: !plan.published });
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await api.deletePlan(id);
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  return (
+    <>
+      {manage && (
+        <section className="sg-glass sg-card sg-rise">
+          <div className="sg-card__head">
+            <div>
+              <h3 className="sg-card__title">ساخت پلن جدید</h3>
+              <p className="sg-card__sub">پلن سرمایه‌گذاری، سیگنال یا آموزش برای فروش به مصرف‌کننده‌ها</p>
+            </div>
+            <span className="sg-badge sg-badge--info"><span className="sg-dot" />نقش: {ROLE_LABELS[user.role]}</span>
+          </div>
+          <form className="sg-form-row" onSubmit={submit}>
+            <input className="sg-input" style={{ flex: "2 1 220px" }} placeholder="عنوان پلن" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required aria-label="عنوان پلن" />
+            <select className="sg-input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as PlanPayload["kind"] })} aria-label="نوع پلن">
+              {Object.entries(PLAN_KIND_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+            <input className="sg-input" style={{ flex: "1 1 140px" }} inputMode="numeric" placeholder="قیمت (تومان)" value={form.price ? String(form.price) : ""} onChange={(e) => setForm({ ...form, price: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} aria-label="قیمت" />
+            <input className="sg-input" style={{ flex: "1 1 140px" }} placeholder="مدت (مثلاً ۳ ماهه)" value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} aria-label="مدت پلن" />
+            <input className="sg-input" style={{ flex: "2 1 220px" }} placeholder="خلاصه پلن" value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} aria-label="خلاصه پلن" />
+            <input className="sg-input" style={{ flex: "2 1 220px" }} dir="ltr" placeholder="لینک تماس/خرید (اختیاری)" value={form.contact_url} onChange={(e) => setForm({ ...form, contact_url: e.target.value })} aria-label="لینک تماس" />
+            <textarea className="sg-input" style={{ flex: "1 1 100%", minHeight: 80 }} placeholder="توضیحات کامل پلن" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} aria-label="توضیحات پلن" />
+            <label className="sg-small" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+              <input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} />
+              انتشار برای مصرف‌کننده‌ها
+            </label>
+            <button type="submit" className="sg-btn sg-btn--primary" disabled={busy || !form.title.trim()}>
+              {busy ? "در حال ذخیره…" : "ایجاد پلن"}
+            </button>
+          </form>
+          {error && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }} role="alert">{error}</p>}
+        </section>
+      )}
+
+      <section className="sg-glass sg-card sg-rise">
+        <div className="sg-card__head">
+          <div>
+            <h3 className="sg-card__title">پلن‌های قابل ارائه</h3>
+            <p className="sg-card__sub">{manage ? "پلن‌های منتشرشده و پیش‌نویس‌های شما" : "پلن‌های منتشرشده تحلیلگران"}</p>
+          </div>
+          <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(plans.length)} پلن</span>
+        </div>
+        {!manage && error && <p className="sg-small" style={{ color: "var(--danger)" }} role="alert">{error}</p>}
+        {loading && <p className="sg-muted">در حال بارگذاری…</p>}
+        {!loading && plans.length === 0 && <p className="sg-muted">هنوز پلنی منتشر نشده است.</p>}
+        <div className="sg-grid-2" style={{ marginTop: "var(--space-4)" }}>
+          {plans.map((plan) => {
+            const own = plan.owner_id === user.id || user.role === "admin";
+            return (
+              <article key={plan.id} className="sg-glass sg-card sg-card--interactive">
+                <div className="sg-card__head">
+                  <div>
+                    <h4 className="sg-card__title">{plan.title}</h4>
+                    <p className="sg-card__sub">{PLAN_KIND_LABEL[plan.kind] || plan.kind}{plan.duration ? ` · ${plan.duration}` : ""}</p>
+                  </div>
+                  <span className={`sg-badge ${plan.published ? "sg-badge--success" : "sg-badge--warning"}`}>
+                    <span className="sg-dot" />{plan.published ? "منتشرشده" : "پیش‌نویس"}
+                  </span>
+                </div>
+                {plan.summary && <p style={{ margin: 0 }}>{plan.summary}</p>}
+                {plan.description && <p className="sg-small" style={{ margin: 0, whiteSpace: "pre-line" }}>{plan.description}</p>}
+                <div className="sg-task__result">
+                  <span>قیمت: <strong>{plan.price > 0 ? `${faPrice.format(plan.price)} تومان` : "رایگان"}</strong></span>
+                  {plan.contact_url && (
+                    <a href={plan.contact_url} target="_blank" rel="noopener noreferrer" className="sg-btn sg-btn--primary sg-btn--sm">
+                      درخواست / خرید
+                    </a>
+                  )}
+                </div>
+                {manage && own && (
+                  <div className="sg-task__actions">
+                    <button type="button" className="sg-btn sg-btn--glass sg-btn--sm" onClick={() => void togglePublish(plan)}>
+                      {plan.published ? "تبدیل به پیش‌نویس" : "انتشار"}
+                    </button>
+                    <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void remove(plan.id)}>
+                      حذف
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------- Feed + blog authoring ----------
+
+export function FeedPanel({ user }: { user: AuthUser }) {
+  const manage = isManager(user);
+  const [posts, setPosts] = useState<FeedPost[]>([]);
+  const [kind, setKind] = useState<"tweet" | "blog">("tweet");
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [category, setCategory] = useState("تحلیل");
+  const [body, setBody] = useState("");
+  const [published, setPublished] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      setPosts(await api.posts());
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.createPost({
+        kind,
+        title: kind === "blog" ? title.trim() : "",
+        slug: kind === "blog" && slug.trim() ? slug.trim().toLowerCase() : null,
+        category: category.trim() || "تحلیل",
+        body: body.trim(),
+        published: kind === "tweet" ? true : published,
+      });
+      setTitle("");
+      setSlug("");
+      setBody("");
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await api.deletePost(id);
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  return (
+    <>
+      {manage && (
+        <section className="sg-glass sg-card sg-rise">
+          <div className="sg-card__head">
+            <div>
+              <h3 className="sg-card__title">نوشتن توییت یا مقاله وبلاگ</h3>
+              <p className="sg-card__sub">توییت داخل برنامه نمایش داده می‌شود؛ مقاله منتشرشده در وبلاگ عمومی هم دیده می‌شود</p>
+            </div>
+            <span className="sg-badge sg-badge--info"><span className="sg-dot" />نقش: {ROLE_LABELS[user.role]}</span>
+          </div>
+          <form className="sg-form-row" onSubmit={submit}>
+            <select className="sg-input" value={kind} onChange={(e) => setKind(e.target.value as "tweet" | "blog")} aria-label="نوع نوشته">
+              <option value="tweet">توییت داخلی</option>
+              <option value="blog">مقاله وبلاگ</option>
+            </select>
+            {kind === "blog" && (
+              <>
+                <input className="sg-input" style={{ flex: "2 1 240px" }} placeholder="عنوان مقاله" value={title} onChange={(e) => setTitle(e.target.value)} required aria-label="عنوان مقاله" />
+                <input className="sg-input" style={{ flex: "1 1 180px" }} dir="ltr" placeholder="slug (اختیاری، انگلیسی)" value={slug} onChange={(e) => setSlug(e.target.value)} aria-label="اسلاگ مقاله" />
+                <input className="sg-input" style={{ flex: "1 1 140px" }} placeholder="دسته‌بندی" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="دسته‌بندی" />
+              </>
+            )}
+            <textarea className="sg-input" style={{ flex: "1 1 100%", minHeight: 110 }} placeholder={kind === "blog" ? "متن مقاله (پاراگراف‌ها را با خط خالی جدا کنید)" : "متن توییت (حداکثر ۱۲۰۰ کاراکتر)"} maxLength={kind === "tweet" ? 1200 : 20000} value={body} onChange={(e) => setBody(e.target.value)} required aria-label="متن نوشته" />
+            {kind === "blog" && (
+              <label className="sg-small" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+                <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+                انتشار در وبلاگ عمومی
+              </label>
+            )}
+            <button type="submit" className="sg-btn sg-btn--primary" disabled={busy || !body.trim() || (kind === "blog" && !title.trim())}>
+              {busy ? "در حال ارسال…" : kind === "blog" ? "ذخیره مقاله" : "ارسال توییت"}
+            </button>
+          </form>
+          {error && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }} role="alert">{error}</p>}
+        </section>
+      )}
+
+      <section className="sg-glass sg-card sg-rise">
+        <div className="sg-card__head">
+          <div>
+            <h3 className="sg-card__title">جریان نوشته‌ها</h3>
+            <p className="sg-card__sub">توییت‌های داخلی تحلیلگران و مقاله‌های وبلاگ</p>
+          </div>
+          <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(posts.length)} نوشته</span>
+        </div>
+        {!manage && error && <p className="sg-small" style={{ color: "var(--danger)" }} role="alert">{error}</p>}
+        {loading && <p className="sg-muted">در حال بارگذاری…</p>}
+        {!loading && posts.length === 0 && <p className="sg-muted">هنوز نوشته‌ای ثبت نشده است.</p>}
+        <div style={{ display: "grid", gap: "var(--space-3)", marginTop: "var(--space-4)" }}>
+          {posts.map((post) => {
+            const own = post.owner_id === user.id || user.role === "admin";
+            return (
+              <article key={post.id} className="sg-task">
+                <div className="sg-task__head">
+                  <div>
+                    <h4 className="sg-task__title">
+                      {post.kind === "blog" ? post.title : "توییت"}
+                    </h4>
+                    <p className="sg-small" style={{ margin: "4px 0 0" }}>
+                      {post.author_name || "تحلیلگر"} · {formatDate(post.created_at)}
+                      {post.kind === "blog" ? ` · ${post.category}` : ""}
+                    </p>
+                  </div>
+                  <span className={`sg-badge ${post.kind === "blog" ? "sg-badge--success" : "sg-badge--info"}`}>
+                    <span className="sg-dot" />{post.kind === "blog" ? (post.published ? "مقاله منتشرشده" : "پیش‌نویس مقاله") : "توییت"}
+                  </span>
+                </div>
+                <p style={{ margin: 0, whiteSpace: "pre-line" }}>{post.kind === "blog" && post.body.length > 400 ? `${post.body.slice(0, 400)}…` : post.body}</p>
+                <div className="sg-task__actions">
+                  {post.kind === "blog" && post.slug && post.published && (
+                    <Link href={`/blog/${post.slug}`} className="sg-btn sg-btn--glass sg-btn--sm">مشاهده در وبلاگ</Link>
+                  )}
+                  {manage && own && (
+                    <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void remove(post.id)}>حذف</button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------- Sources ----------
+
+export function SourcesPanel({ user }: { user: AuthUser }) {
+  const manage = isManager(user);
+  const [sources, setSources] = useState<AnalysisSource[]>([]);
+  const [provider, setProvider] = useState("telegram");
+  const [title, setTitle] = useState("");
+  const [handle, setHandle] = useState("");
+  const [url, setUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    try {
+      setSources(await api.sources());
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.createSource({ provider, title: title.trim(), handle: handle.trim(), url: url.trim(), description: description.trim() });
+      setTitle("");
+      setHandle("");
+      setUrl("");
+      setDescription("");
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await api.deleteSource(id);
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  return (
+    <>
+      {manage && (
+        <section className="sg-glass sg-card sg-rise">
+          <div className="sg-card__head">
+            <div>
+              <h3 className="sg-card__title">افزودن کانال یا شبکه اجتماعی</h3>
+              <p className="sg-card__sub">کانال تحلیل، حساب شبکه اجتماعی یا وب‌سایت خود را به عنوان منبع تحلیل معرفی کنید</p>
+            </div>
+            <span className="sg-badge sg-badge--info"><span className="sg-dot" />نقش: {ROLE_LABELS[user.role]}</span>
+          </div>
+          <form className="sg-form-row" onSubmit={submit}>
+            <select className="sg-input" value={provider} onChange={(e) => setProvider(e.target.value)} aria-label="شبکه">
+              {Object.entries(PROVIDER_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+            <input className="sg-input" style={{ flex: "2 1 200px" }} placeholder="عنوان منبع (مثلاً کانال تحلیل بازار)" value={title} onChange={(e) => setTitle(e.target.value)} required aria-label="عنوان منبع" />
+            <input className="sg-input" style={{ flex: "1 1 160px" }} dir="ltr" placeholder="@handle" value={handle} onChange={(e) => setHandle(e.target.value)} aria-label="شناسه" />
+            <input className="sg-input" style={{ flex: "2 1 240px" }} dir="ltr" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="لینک منبع" />
+            <input className="sg-input" style={{ flex: "2 1 200px" }} placeholder="توضیح کوتاه" value={description} onChange={(e) => setDescription(e.target.value)} aria-label="توضیح منبع" />
+            <button type="submit" className="sg-btn sg-btn--primary" disabled={busy || !title.trim()}>
+              {busy ? "در حال ذخیره…" : "افزودن منبع"}
+            </button>
+          </form>
+          {error && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }} role="alert">{error}</p>}
+        </section>
+      )}
+
+      <section className="sg-glass sg-card sg-rise">
+        <div className="sg-card__head">
+          <div>
+            <h3 className="sg-card__title">منابع تحلیل متصل‌شده</h3>
+            <p className="sg-card__sub">کانال‌ها و شبکه‌های اجتماعی تحلیلگران به عنوان منبع تحلیل</p>
+          </div>
+          <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(sources.length)} منبع</span>
+        </div>
+        {!manage && error && <p className="sg-small" style={{ color: "var(--danger)" }} role="alert">{error}</p>}
+        {loading && <p className="sg-muted">در حال بارگذاری…</p>}
+        {!loading && sources.length === 0 && <p className="sg-muted">هنوز منبعی اضافه نشده است.</p>}
+        <div className="sg-grid-2" style={{ marginTop: "var(--space-4)" }}>
+          {sources.map((source) => {
+            const own = source.owner_id === user.id || user.role === "admin";
+            return (
+              <article key={source.id} className="sg-glass sg-card">
+                <div className="sg-card__head">
+                  <div>
+                    <h4 className="sg-card__title">{source.title}</h4>
+                    <p className="sg-card__sub">
+                      {PROVIDER_LABEL[source.provider] || source.provider}
+                      {source.handle ? ` · ${source.handle}` : ""} · {source.author_name || "تحلیلگر"}
+                    </p>
+                  </div>
+                  <span className="sg-badge sg-badge--info"><span className="sg-dot" />منبع تحلیل</span>
+                </div>
+                {source.description && <p className="sg-small" style={{ margin: 0 }}>{source.description}</p>}
+                <div className="sg-task__actions">
+                  {source.url && (
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="sg-btn sg-btn--glass sg-btn--sm" dir="ltr">
+                      باز کردن منبع
+                    </a>
+                  )}
+                  {manage && own && (
+                    <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void remove(source.id)}>حذف</button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------- Datasets (inside analysis tab) ----------
+
+export function DatasetsCard({ user, onChange }: { user: AuthUser; onChange: (items: DatasetItem[]) => void }) {
+  const manage = isManager(user);
+  const [datasets, setDatasets] = useState<DatasetItem[]>([]);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<"manual" | "file" | "link">("manual");
+  const [content, setContent] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const items = await api.datasets();
+      setDatasets(items);
+      onChange(items);
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, [onChange]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function pickFile(file: File | null) {
+    if (!file) return;
+    setFileName(file.name);
+    if (file.size > 4_000_000) {
+      setError("حجم فایل حداکثر ۴ مگابایت است");
+      return;
+    }
+    setContent(await file.text());
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.createDataset({
+        name: name.trim(),
+        kind,
+        content: kind === "link" ? undefined : content,
+        source_url: kind === "link" ? sourceUrl.trim() : undefined,
+      });
+      setName("");
+      setContent("");
+      setSourceUrl("");
+      setFileName("");
+      if (fileRef.current) fileRef.current.value = "";
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    try {
+      await api.deleteDataset(id);
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  return (
+    <section className="sg-glass sg-card sg-rise">
+      <div className="sg-card__head">
+        <div>
+          <h3 className="sg-card__title">داده‌های ورودی تحلیل</h3>
+          <p className="sg-card__sub">ورود دستی (CSV/JSON)، بارگذاری فایل یا ثبت لینک منبع داده</p>
+        </div>
+        <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(datasets.length)} مجموعه داده</span>
+      </div>
+
+      {manage && (
+        <form className="sg-form-row" onSubmit={submit}>
+          <input className="sg-input" style={{ flex: "2 1 200px" }} placeholder="نام مجموعه داده" value={name} onChange={(e) => setName(e.target.value)} required aria-label="نام مجموعه داده" />
+          <select className="sg-input" value={kind} onChange={(e) => { setKind(e.target.value as "manual" | "file" | "link"); setContent(""); setFileName(""); }} aria-label="نحوه ورود داده">
+            <option value="manual">ورود دستی متن/CSV/JSON</option>
+            <option value="file">بارگذاری فایل</option>
+            <option value="link">لینک منبع داده</option>
+          </select>
+          {kind === "manual" && (
+            <textarea className="sg-input" style={{ flex: "1 1 100%", minHeight: 80 }} dir="ltr" placeholder="متن CSV با سرستون‌ها یا آرایه JSON" value={content} onChange={(e) => setContent(e.target.value)} aria-label="محتوای داده" />
+          )}
+          {kind === "file" && (
+            <label className="sg-small" style={{ flex: "1 1 240px", display: "grid", gap: "var(--space-1)" }}>
+              <span>فایل CSV یا JSON (حداکثر ۴ مگابایت و ۵۰۰۰ ردیف)</span>
+              <input ref={fileRef} type="file" accept=".csv,.json,.txt,text/csv,application/json" onChange={(e) => void pickFile(e.target.files?.[0] || null)} />
+              {fileName && <span className="sg-mono">{fileName}</span>}
+            </label>
+          )}
+          {kind === "link" && (
+            <input className="sg-input" style={{ flex: "1 1 260px" }} dir="ltr" placeholder="https://…" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} aria-label="لینک منبع داده" />
+          )}
+          <button type="submit" className="sg-btn sg-btn--primary" disabled={busy || !name.trim() || (kind !== "link" && !content.trim())}>
+            {busy ? "در حال ذخیره…" : "ثبت داده"}
+          </button>
+        </form>
+      )}
+      {error && <p className="sg-small" style={{ color: "var(--danger)", marginTop: "var(--space-2)" }} role="alert">{error}</p>}
+
+      <div style={{ display: "grid", gap: "var(--space-2)", marginTop: "var(--space-4)" }}>
+        {datasets.length === 0 && <p className="sg-muted">هنوز داده‌ای ثبت نشده است.</p>}
+        {datasets.map((ds) => (
+          <article key={ds.id} className="sg-task" style={{ padding: "var(--space-3) var(--space-4)" }}>
+            <div className="sg-task__head">
+              <div>
+                <h4 className="sg-task__title">{ds.name}</h4>
+                <p className="sg-small" style={{ margin: "4px 0 0" }}>
+                  {ds.kind === "manual" ? "ورود دستی" : ds.kind === "file" ? "فایل" : "لینک"} · {ds.format}
+                  {ds.rows_count > 0 ? ` · ${faNum.format(ds.rows_count)} ردیف` : ""}
+                  {ds.source_url ? ` · ${ds.source_url}` : ""}
+                </p>
+              </div>
+              <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "center" }}>
+                <span className="sg-badge sg-badge--info"><span className="sg-dot" />{ds.id}</span>
+                {manage && (ds.owner_id === user.id || user.role === "admin") && (
+                  <button type="button" className="sg-btn sg-btn--danger sg-btn--sm" onClick={() => void remove(ds.id)}>حذف</button>
+                )}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---------- Admin: users + role permissions ----------
+
+export function AdminPanel({ user }: { user: AuthUser }) {
+  const [users, setUsers] = useState<AuthUserRow[]>([]);
+  const [permissions, setPermissions] = useState<PermissionMatrix | null>(null);
+  const [draft, setDraft] = useState<Record<string, Record<string, boolean>>>({});
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const [u, p] = await Promise.all([api.adminUsers(), api.permissions()]);
+      setUsers(u);
+      setPermissions(p);
+      setDraft(p.matrix);
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function changeRole(id: number, role: string) {
+    setBusy(`user-${id}`);
+    setError("");
+    setNotice("");
+    try {
+      await api.setUserRole(id, role);
+      await load();
+      setNotice("نقش کاربر به‌روزرسانی شد.");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function savePermissions(role: string) {
+    setBusy(`perm-${role}`);
+    setError("");
+    setNotice("");
+    try {
+      const sections = (permissions?.sections || []).filter((section) => draft[role]?.[section]);
+      const updated = await api.setRolePermissions(role, sections);
+      setPermissions(updated);
+      setDraft(updated.matrix);
+      setNotice(`دسترسی‌های نقش ${ROLE_LABELS[role] || role} ذخیره شد.`);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const editableRoles = useMemo(() => (permissions?.roles || []).filter((role) => role !== "admin"), [permissions]);
+
+  if (user.role !== "admin") {
+    return (
+      <section className="sg-glass sg-card">
+        <h3 className="sg-card__title">دسترسی محدود</h3>
+        <p className="sg-muted">این بخش فقط برای ادمین اصلی فعال است.</p>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      {error && <p className="sg-small" style={{ color: "var(--danger)" }} role="alert">{error}</p>}
+      {notice && <p className="sg-small" style={{ color: "var(--brand-1)" }} role="status">{notice}</p>}
+
+      <section className="sg-glass sg-card sg-rise">
+        <div className="sg-card__head">
+          <div>
+            <h3 className="sg-card__title">کاربران و نقش‌ها</h3>
+            <p className="sg-card__sub">مصرف‌کننده = استفاده از سیگنال و پلن‌ها؛ تحلیلگر = ساخت تسک، داده، پلن، وبلاگ، توییت و منابع؛ ادمین = دسترسی کامل</p>
+          </div>
+          <span className="sg-badge sg-badge--info"><span className="sg-dot" />{faNum.format(users.length)} کاربر</span>
+        </div>
+        <div style={{ overflowX: "auto" }}>
+          <table className="sg-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: "right", padding: "var(--space-2)" }}>کاربر</th>
+                <th style={{ textAlign: "right", padding: "var(--space-2)" }}>ورود</th>
+                <th style={{ textAlign: "right", padding: "var(--space-2)" }}>نقش</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((row) => (
+                <tr key={row.id}>
+                  <td style={{ padding: "var(--space-2)" }}>
+                    {row.name || "—"}
+                    <div className="sg-small sg-mono" dir="ltr">{row.phone || row.email || `#${row.id}`}</div>
+                  </td>
+                  <td style={{ padding: "var(--space-2)" }}>{row.provider}</td>
+                  <td style={{ padding: "var(--space-2)" }}>
+                    <select
+                      className="sg-input"
+                      value={row.role}
+                      disabled={busy === `user-${row.id}`}
+                      onChange={(e) => void changeRole(row.id, e.target.value)}
+                      aria-label={`نقش ${row.name || row.phone || row.email || row.id}`}
+                    >
+                      {["consumer", "analyst", "admin"].map((role) => (
+                        <option key={role} value={role}>{ROLE_LABELS[role]}</option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="sg-glass sg-card sg-rise">
+        <div className="sg-card__head">
+          <div>
+            <h3 className="sg-card__title">کنترل دسترسی بخش‌ها</h3>
+            <p className="sg-card__sub">برای هر نقش مشخص کنید کدام بخش‌های برنامه در منو و API در دسترس باشند. نقش ادمین همیشه دسترسی کامل دارد.</p>
+          </div>
+        </div>
+        {permissions && (
+          <div style={{ overflowX: "auto" }}>
+            <table className="sg-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "right", padding: "var(--space-2)" }}>بخش</th>
+                  {permissions.roles.map((role) => (
+                    <th key={role} style={{ textAlign: "center", padding: "var(--space-2)" }}>{ROLE_LABELS[role] || role}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {permissions.sections.map((section) => (
+                  <tr key={section}>
+                    <td style={{ padding: "var(--space-2)" }}>
+                      {SECTION_LABEL[section] || section}
+                      <span className="sg-small sg-mono" style={{ marginInlineStart: "var(--space-2)", color: "var(--text-muted)" }}>{section}</span>
+                    </td>
+                    {permissions.roles.map((role) => (
+                      <td key={role} style={{ textAlign: "center", padding: "var(--space-2)" }}>
+                        {role === "admin" ? (
+                          <input type="checkbox" checked disabled aria-label={`${section} برای ادمین`} />
+                        ) : (
+                          <input
+                            type="checkbox"
+                            checked={Boolean(draft[role]?.[section])}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                [role]: { ...(prev[role] || {}), [section]: e.target.checked },
+                              }))
+                            }
+                            aria-label={`${SECTION_LABEL[section] || section} برای ${ROLE_LABELS[role] || role}`}
+                          />
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", marginTop: "var(--space-4)" }}>
+              {editableRoles.map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  className="sg-btn sg-btn--primary"
+                  disabled={busy === `perm-${role}`}
+                  onClick={() => void savePermissions(role)}
+                >
+                  {busy === `perm-${role}` ? "در حال ذخیره…" : `ذخیره دسترسی ${ROLE_LABELS[role] || role}`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

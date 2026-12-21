@@ -29,7 +29,9 @@ export function LoginForm({ next }: { next: string }) {
     authApi
       .config()
       .then(setConfig)
-      .catch(() => setConfig({ phone_enabled: false, google_enabled: false, public_app_url: "", user: null }));
+      .catch(() =>
+        setConfig({ phone_enabled: false, google_enabled: false, public_app_url: "", roles: [], all_sections: [], sections: [], user: null })
+      );
   }, []);
 
   async function sendOtp() {
