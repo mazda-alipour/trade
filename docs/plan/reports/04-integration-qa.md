@@ -1,0 +1,22 @@
+# Stage 4 — Integration QA نهایی
+
+- **تاریخ:** 2026-12-21
+- **وضعیت:** PASS
+- **کار انجام‌شده:**
+  - اجرای زنده API و فرانت و آزمون end-to-end مسیرهای اصلی.
+  - افزودن `README.md` با دستورهای اجرای محلی، Docker و QA.
+  - اختیاری‌کردن `.env` در docker-compose تا `docker compose config` بدون فایل secret معتبر باشد.
+- **تست/QA:**
+  - `python3 -m pytest -q` → **24 passed** (داده، اندیکاتور/بک‌تست، validation/DSR/PBO، claims/scoring/anti-gaming، agents/critic، risk/kill-switch، paper broker، immutable log، API).
+  - `npm run typecheck` → بدون خطا؛ `npm run build` → موفق (Next.js 15 standalone).
+  - `docker compose config -q` → معتبر.
+  - Live API: `/health` → ok؛ `/ready` → `{assets:5, log_valid:true}`؛ `/backtests` → ۳ معامله، Sharpe منفی با هزینه واقعی (بدون ادعای سود)؛ kill-switch فعال/آزاد شد؛ `/log/verify` → `{valid:true, entries:3}`.
+  - Live Web: `GET /` → 200؛ بدون خطای console؛ اسکرین‌شات تم روشن و تاریک بررسی شد.
+  - Contrast: **20/20 PASS**؛ Secret scan: clean.
+  - بررسی آفلاین: نمودار شمعی SVG محلی (بدون lightweight-charts/TradingView)؛ فونت self-hosted؛ fallback داده دمو در قطعی API.
+- **خروجی:** commit و push روی `main`.
+- **باقی‌مانده/بعدی:**
+  - اتصال واقعی سرویس استخراج API مالک (قرارداد فنی هنوز دریافت نشده).
+  - دوره paper trading و فعال‌سازی اجرای واقعی پس از gate آماری.
+  - provider قانونی LLM و داده واقعی طلا/سکه/دلار ایران.
+  - rotate کردن کلید SSH که قبلاً در چت ارسال شد.
