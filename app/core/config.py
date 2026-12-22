@@ -11,7 +11,7 @@ def _env_bool(name: str, default: str) -> bool:
     return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
-@dataclass(frozen=True)
+@dataclass
 class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.getenv("TRADEFORCE_DATA_DIR", "data")))
     api_token: str = field(default_factory=lambda: os.getenv("TRADEFORCE_API_TOKEN", ""))

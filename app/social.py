@@ -65,6 +65,10 @@ class SocialService:
         self.youtube_base = youtube_base.rstrip("/")
         self.linkedin_base = linkedin_base.rstrip("/")
 
+    def configure(self, x_client_id: str, x_client_secret: str) -> None:
+        self.x_client_id = (x_client_id or "").strip()
+        self.x_client_secret = (x_client_secret or "").strip()
+
     # ---------- transport ----------
 
     def _call(self, method: str, url: str, service: str, **kwargs: Any) -> dict[str, Any]:

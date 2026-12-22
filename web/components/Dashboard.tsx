@@ -7,7 +7,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserAvatar } from "@/components/UserAvatar";
 import { BrandMark } from "@/components/BrandMark";
 import { authApi, isManager, ROLE_LABELS, type AuthConfig, type AuthUser } from "@/lib/auth";
-import { AdminPanel, DatasetsCard, FeedPanel, PlansPanel, SourcesPanel } from "@/components/WorkspacePanels";
+import { AdminPanel, DatasetsCard, FeedPanel, PlansPanel, SourcesPanel, SettingsPanel } from "@/components/WorkspacePanels";
 import {
   api,
   DEMO_ANALYSTS,
@@ -1417,6 +1417,12 @@ export default function Dashboard({ activeTab }: { activeTab: TabId }) {
         {allowed("admin") && activeTab === "admin" && config?.user && (
           <div id="panel-admin" role="region" aria-labelledby="tab-admin" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
             <AdminPanel user={config.user} />
+          </div>
+        )}
+
+        {allowed("settings") && activeTab === "settings" && config?.user && (
+          <div id="panel-settings" role="region" aria-labelledby="tab-settings" className="sg-tab-panel" style={{ display: "grid", gap: "var(--space-4)" }}>
+            <SettingsPanel user={config.user} onSaved={() => void load()} />
           </div>
         )}
 

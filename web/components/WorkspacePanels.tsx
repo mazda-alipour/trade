@@ -7,6 +7,7 @@ import {
   type AnalysisSource,
   type AuthUserRow,
   type DatasetItem,
+  type AppSettings,
   type FeedPost,
   type OrderItem,
   type PermissionMatrix,
@@ -1084,6 +1085,193 @@ export function AdminPanel({ user }: { user: AuthUser }) {
           </div>
         )}
       </section>
+    </>
+  );
+}
+
+
+// ---------- App settings (admin) ----------
+
+export function SettingsPanel({ user, onSaved }: { user: AuthUser; onSaved?: () => void }) {
+  const [data, setData] = useState<AppSettings | null>(null);
+  const [draft, setDraft] = useState<Record<string, string | boolean>>({});
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const applyData = useCallback((next: AppSettings) => {
+    setData(next);
+    const values: Record<string, string | boolean> = {};
+    for (const field of next.fields) {
+      values[field.key] = field.type === "secret" ? "" : field.value;
+    }
+    setDraft(values);
+    setSecrets({});
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      applyData(await api.settings());
+      setError("");
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [applyData]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!data) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const payload: Record<string, string | boolean> = {};
+      for (const field of data.fields) {
+        if (field.type === "secret") {
+          const typed = (secrets[field.key] || "").trim();
+          if (typed) payload[field.key] = typed;
+        } else {
+          payload[field.key] = draft[field.key] ?? "";
+        }
+      }
+      const saved = await api.saveSettings(payload);
+      applyData(saved);
+      setNotice("تنظیمات ذخیره و در همین لحظه اعمال شد.");
+      onSaved?.();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <section className="sg-glass sg-card"><p className="sg-muted">در حال بارگذاری تنظیمات…</p></section>;
+  if (!data) return <section className="sg-glass sg-card"><p className="sg-small" style={{ color: "var(--danger)" }} role="alert">{error || "تنظیمات در دسترس نیست."}</p></section>;
+
+  const groups: Array<{ id: string; label: string; fields: AppSettings["fields"] }> = [];
+  for (const field of data.fields) {
+    let group = groups.find((g) => g.id === field.group);
+    if (!group) {
+      group = { id: field.group, label: field.group_label, fields: [] };
+      groups.push(group);
+    }
+    group.fields.push(field);
+  }
+  const canEdit = data.can_edit && user.role === "admin";
+
+  return (
+    <>
+      <section className="sg-glass sg-card sg-rise">
+        <div className="sg-card__head">
+          <div>
+            <h3 className="sg-card__title">تنظیمات برنامه</h3>
+            <p className="sg-card__sub">
+              مقادیر پیکربندی سرویس‌ها؛ تغییرات بدون ری‌استارت اعمال می‌شوند و مقادیر محرمانه هرگز نمایش داده نمی‌شوند.
+            </p>
+          </div>
+          <span className="sg-badge sg-badge--info"><span className="sg-dot" />{data.updated_at ? `آخرین تغییر: ${formatDate(data.updated_at)}` : "مقادیر پیش‌فرض env"}</span>
+        </div>
+        {!canEdit && (
+          <p className="sg-small sg-muted" style={{ margin: 0 }}>
+            شما فقط امکان مشاهده تنظیمات را دارید؛ تغییر آن‌ها فقط با نقش ادمین ممکن است.
+          </p>
+        )}
+        {error && <p className="sg-small" style={{ color: "var(--danger)" }} role="alert">{error}</p>}
+        {notice && <p className="sg-small" style={{ color: "var(--brand-1)" }} role="status">{notice}</p>}
+      </section>
+
+      <form onSubmit={save} style={{ display: "grid", gap: "var(--space-4)" }}>
+        {groups.map((group) => (
+          <section key={group.id} className="sg-glass sg-card sg-rise">
+            <div className="sg-card__head">
+              <div>
+                <h3 className="sg-card__title">{group.label}</h3>
+              </div>
+            </div>
+            <div style={{ display: "grid", gap: "var(--space-3)" }}>
+              {group.fields.map((field) => {
+                const id = `setting-${field.key}`;
+                const sourceBadge = field.source === "override"
+                  ? <span className="sg-badge sg-badge--success"><span className="sg-dot" />ذخیره در برنامه</span>
+                  : <span className="sg-badge sg-badge--info"><span className="sg-dot" />از env</span>;
+                if (field.type === "bool") {
+                  return (
+                    <div key={field.key} style={{ display: "grid", gap: "var(--space-1)" }}>
+                      <label htmlFor={id} className="sg-small" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontWeight: 600 }}>
+                        <input
+                          id={id}
+                          type="checkbox"
+                          disabled={!canEdit}
+                          checked={Boolean(draft[field.key])}
+                          onChange={(e) => setDraft({ ...draft, [field.key]: e.target.checked })}
+                        />
+                        {field.label}
+                      </label>
+                      {field.hint && <span className="sg-small sg-muted">{field.hint}</span>}
+                    </div>
+                  );
+                }
+                const secret = field.type === "secret";
+                return (
+                  <div key={field.key} style={{ display: "grid", gap: "var(--space-1)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", flexWrap: "wrap" }}>
+                      <label htmlFor={id} className="sg-small" style={{ fontWeight: 600 }}>{field.label}</label>
+                      {secret && (
+                        <span className={`sg-badge ${field.configured ? "sg-badge--success" : "sg-badge--warning"}`}>
+                          <span className="sg-dot" />{field.configured ? "تنظیم‌شده" : "تنظیم‌نشده"}
+                        </span>
+                      )}
+                      {sourceBadge}
+                    </div>
+                    {secret ? (
+                      <input
+                        id={id}
+                        className="sg-input"
+                        dir="ltr"
+                        type="password"
+                        autoComplete="new-password"
+                        disabled={!canEdit}
+                        placeholder={field.configured ? "ذخیره شده — برای تغییر مقدار جدید وارد کنید" : "مقدار را وارد کنید"}
+                        value={secrets[field.key] || ""}
+                        onChange={(e) => setSecrets({ ...secrets, [field.key]: e.target.value })}
+                      />
+                    ) : (
+                      <input
+                        id={id}
+                        className="sg-input"
+                        dir="ltr"
+                        type={field.type === "url" ? "url" : "text"}
+                        disabled={!canEdit}
+                        value={String(draft[field.key] ?? "")}
+                        onChange={(e) => setDraft({ ...draft, [field.key]: e.target.value })}
+                      />
+                    )}
+                    {field.hint && <span className="sg-small sg-muted">{field.hint}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+        {canEdit && (
+          <div style={{ display: "flex", gap: "var(--space-3)", alignItems: "center", flexWrap: "wrap" }}>
+            <button type="submit" className="sg-btn sg-btn--primary" disabled={busy}>
+              {busy ? "در حال ذخیره…" : "ذخیره تنظیمات"}
+            </button>
+            <button type="button" className="sg-btn sg-btn--glass" onClick={() => void load()} disabled={busy}>
+              بازگردانی مقادیر ذخیره‌شده
+            </button>
+          </div>
+        )}
+      </form>
     </>
   );
 }

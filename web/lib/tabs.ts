@@ -9,7 +9,8 @@ export type TabId =
   | "plans"
   | "feed"
   | "sources"
-  | "admin";
+  | "admin"
+  | "settings";
 
 export type Tab = {
   id: TabId;
@@ -120,6 +121,15 @@ export const TABS: Tab[] = [
     sub: "نقش‌ها و دسترسی هر بخش",
     icon: "settings",
     description: "مدیریت نقش کاربران (مصرف‌کننده، تحلیلگر، ادمین) و کنترل دسترسی هر نقش به بخش‌های برنامه.",
+  },
+  {
+    id: "settings",
+    path: "/settings",
+    label: "تنظیمات",
+    title: "تنظیمات برنامه",
+    sub: "پرداخت، پیامک، ورود و شبکه‌های اجتماعی",
+    icon: "settings",
+    description: "تنظیمات برنامه TradeForce: درگاه پرداخت زرین‌پال، پیامک ورود، ورود با گوگل، اتصال ایکس و مدل زبانی.",
   },
 ];
 

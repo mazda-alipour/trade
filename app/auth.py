@@ -25,7 +25,7 @@ GOOGLE_USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo"
 FARAZSMS_PATTERN_ENDPOINT = "https://api.iranpayamak.com/ws/v1/sms/pattern"
 
 ROLES = ("consumer", "analyst", "admin")
-SECTIONS = ("overview", "signals", "analysts", "risk", "journal", "analysis", "plans", "feed", "sources", "crawler", "admin")
+SECTIONS = ("overview", "signals", "analysts", "risk", "journal", "analysis", "plans", "feed", "sources", "crawler", "admin", "settings")
 DEFAULT_ROLE_SECTIONS: dict[str, tuple[str, ...]] = {
     "consumer": ("overview", "signals", "analysts", "risk", "journal", "plans", "feed", "sources"),
     "analyst": ("overview", "signals", "analysts", "risk", "journal", "analysis", "plans", "feed", "sources"),

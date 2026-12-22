@@ -42,6 +42,12 @@ class ZarinpalGateway:
             self.base_url = (base_url or "https://payment.zarinpal.com").rstrip("/")
         self.client_factory = client_factory or (lambda: httpx.Client(timeout=20))
 
+    def configure(self, merchant_id: str, sandbox: bool | None = None) -> None:
+        configured = (merchant_id or "").strip()
+        self.sandbox = (not configured) if sandbox is None else bool(sandbox)
+        self.merchant_id = configured if (configured and not self.sandbox) else (SANDBOX_MERCHANT_ID if self.sandbox else configured)
+        self.base_url = "https://sandbox.zarinpal.com" if self.sandbox else "https://payment.zarinpal.com"
+
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
             with self.client_factory() as client:

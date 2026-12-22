@@ -87,6 +87,9 @@ Last updated: 2026-12-21 · Branch: `main` · Phase: Implementation started (Sta
 ## Blog covers
 - [x] 18 تصاویر کاور محلی SVG برای مقاله‌های وبلاگ، فیلد `cover_url` برای مقاله‌های داینامیک با اعتبارسنجی، نمایش کاور در لیست/مقاله ویژه/صفحه مقاله/مقاله‌های مرتبط/خانه و کپی `public` در Docker؛ گزارش: `docs/plan/reports/18-blog-covers.md`.
 
+## Admin settings panel
+- [x] 19 پنل تنظیمات برنامه در `/settings` با ذخیره در SQLite و اعمال بدون ری‌استارت (پیامک، زرین‌پال، گوگل، ایکس، LLM)، فقط ادمین قابل ویرایش، عدم افشای مقادیر محرمانه؛ گزارش: `docs/plan/reports/19-settings-panel.md`.
+
 ## Unpushed commits
 - تا استیج ۹ روی `main` commit و push شده‌اند (آخرین وضعیت با `git status` و `git log origin/main..HEAD` بررسی شود).
 

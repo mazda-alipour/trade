@@ -304,6 +304,9 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ sections }),
     }),
+  settings: () => request<AppSettings>("/settings"),
+  saveSettings: (values: Record<string, string | boolean>) =>
+    request<AppSettings>("/settings", { method: "PUT", body: JSON.stringify({ values }) }),
 };
 
 export type DatasetItem = {
@@ -463,6 +466,26 @@ export type PermissionMatrix = {
   roles: string[];
   sections: string[];
   matrix: Record<string, Record<string, boolean>>;
+};
+
+export type AppSettingField = {
+  key: string;
+  group: string;
+  group_label: string;
+  label: string;
+  type: "text" | "url" | "secret" | "bool";
+  hint: string;
+  value: string | boolean;
+  configured: boolean;
+  masked: string;
+  source: string;
+};
+
+export type AppSettings = {
+  fields: AppSettingField[];
+  updated_at: string | null;
+  can_edit: boolean;
+  updated?: string[];
 };
 
 export const DEMO_ASSETS: Asset[] = [

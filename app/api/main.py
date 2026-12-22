@@ -15,6 +15,7 @@ from app.auth import SECTIONS, AuthError, AuthService
 from app.content import ContentError, ContentStore
 from app.core.log import ImmutableLog
 from app.payments import PaymentError, PaymentStore, ZarinpalGateway
+from app.settings_store import SettingsError, SettingsStore
 from app.social import SocialError, SocialService
 from app.crawler.analysis import AnalysisTaskManager
 from app.crawler.client import build_crawler_client
@@ -154,6 +155,10 @@ class RoleUpdate(BaseModel):
 class PermissionsUpdate(BaseModel):
     sections: list[str]
 
+class SettingsUpdate(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)
+    clear: list[str] = Field(default_factory=list)
+
 
 def _require_token(settings: Settings, authorization: str | None) -> None:
     if settings.api_token and authorization != f"Bearer {settings.api_token}":
@@ -163,6 +168,8 @@ def _require_token(settings: Settings, authorization: str | None) -> None:
 def create_app(settings: Settings | None = None, start_workers: bool | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.ensure_dirs()
+    settings_store = SettingsStore(settings.data_dir / "settings.sqlite")
+    settings_store.apply(settings)
     store = AnalyticsStore(settings.data_dir)
     claims = ClaimStore(settings.data_dir / "claims.sqlite")
     log = ImmutableLog(settings.data_dir / "immutable_log.sqlite")
@@ -177,6 +184,10 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     payments = PaymentStore(settings.data_dir / "payments.sqlite")
     gateway = ZarinpalGateway(settings.zarinpal_merchant_id, settings.zarinpal_sandbox)
     social = SocialService(settings.x_client_id, settings.x_client_secret)
+
+    def sync_runtime_settings() -> None:
+        gateway.configure(settings.zarinpal_merchant_id, settings.zarinpal_sandbox)
+        social.configure(settings.x_client_id, settings.x_client_secret)
     if workers:
         analysis.ensure_worker()
     app = FastAPI(title="TradeForce API", version="0.2.0")
@@ -188,6 +199,8 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
     app.state.payments = payments
     app.state.gateway = gateway
     app.state.social = social
+    app.state.settings = settings
+    app.state.settings_store = settings_store
 
     def bearer(authorization: str | None) -> str:
         if not authorization or not authorization.startswith("Bearer "):
@@ -1017,6 +1030,27 @@ def create_app(settings: Settings | None = None, start_workers: bool | None = No
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
         log.append("role_permissions_updated", {"role": role, "sections": request.sections, "by": user.get("id")})
         return matrix
+
+    @app.get("/settings")
+    def get_app_settings(user: dict[str, Any] = Depends(require_section("settings"))) -> dict[str, Any]:
+        data = settings_store.describe(settings)
+        data["can_edit"] = user.get("role") == "admin"
+        return data
+
+    @app.put("/settings")
+    def update_app_settings(request: SettingsUpdate, user: dict[str, Any] = Depends(require_section("settings"))) -> dict[str, Any]:
+        if user.get("role") != "admin":
+            raise HTTPException(status_code=403, detail="تغییر تنظیمات برنامه فقط برای ادمین است")
+        try:
+            updated = settings_store.update(settings, request.values, request.clear)
+        except SettingsError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+        sync_runtime_settings()
+        log.append("settings_updated", {"keys": updated, "by": user.get("id")})
+        data = settings_store.describe(settings)
+        data["can_edit"] = True
+        data["updated"] = updated
+        return data
 
     @app.on_event("shutdown")
     def shutdown_workers() -> None:
